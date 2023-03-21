@@ -19,8 +19,8 @@
     "sourceMap": true,
     "target": "es5",
     "lib": ["dom"],
-    "types": ["node", "react", "react-native", "jest"],
-    "skipLibCheck": true // Hopefully temporary.
+    "skipLibCheck": true,
+    "types": ["node", "react", "react-native", "jest"]
   },
   "exclude": ["node_modules"],
   "include": ["src"]
