@@ -75,12 +75,13 @@ export interface LoggerTabProps {
   emptyText: string
   // Picks the commands this tab shows out of the full timeline stream.
   filter: (command: TimelineCommandLike) => boolean
+  titleNoWrap?: boolean
 }
 
 // Renders a single logger's commands using the exact same renderers the
 // Timeline uses (network request/response views, display cards, etc.), scoped
 // to one logger's stream, with timeline-style search and clear. Newest first.
-function LoggerTab({ title, emptyText, icon, filter }: LoggerTabProps) {
+function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabProps) {
   const { sendCommand, commands, clearCommands, openDispatchModal } =
     useContext(ReactotronContext)
   const [search, setSearch] = useState("")
@@ -106,6 +107,7 @@ function LoggerTab({ title, emptyText, icon, filter }: LoggerTabProps) {
     <Container>
       <Header
         title={title}
+        isDraggable
         actions={[
           {
             tip: "Clear",
@@ -144,6 +146,7 @@ function LoggerTab({ title, emptyText, icon, filter }: LoggerTabProps) {
                 sendCommand={sendCommand}
                 dispatchAction={dispatchAction}
                 openDispatchDialog={openDispatchModal}
+                titleNoWrap={titleNoWrap}
               />
             )
           })}

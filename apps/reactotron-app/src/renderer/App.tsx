@@ -16,6 +16,7 @@ import CustomCommands from "./pages/customCommands"
 import Network from "./pages/loggers/Network"
 import Mobx from "./pages/loggers/Mobx"
 import Analytics from "./pages/loggers/Analytics"
+import Fcm from "./pages/tools/Fcm"
 import Help from "./pages/help"
 
 const AppContainer = styled.div`
@@ -72,6 +73,9 @@ function App() {
 
                 {/* Custom Commands */}
                 <Route path="/customCommands" element={<CustomCommands />} />
+
+                {/* Tools */}
+                <Route path="/tools/fcm" element={<Fcm />} />
 
                 {/* Help */}
                 <Route path="/help" element={<Help />} />

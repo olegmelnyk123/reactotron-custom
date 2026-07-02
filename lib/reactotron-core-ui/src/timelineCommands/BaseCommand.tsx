@@ -19,6 +19,7 @@ export interface TimelineCommandPropsEx<T> {
   sendCommand?: (type: string, payload: any, clientId?: string) => void
   openDispatchDialog?: (action: string) => void
   dispatchAction?: (action: any) => void
+  titleNoWrap?: boolean
 }
 
 export interface TimelineCommandProps<T> extends TimelineCommandPropsEx<T> {

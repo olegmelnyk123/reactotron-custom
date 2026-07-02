@@ -1,4 +1,4 @@
-import React, { useContext } from "react"
+import React, { useContext, useEffect, useState } from "react"
 import { ReactotronContext } from "reactotron-core-ui"
 import {
   MdReorder,
@@ -10,6 +10,7 @@ import {
   MdLanguage,
   MdStorage,
   MdInsights,
+  MdNotificationsActive,
 } from "react-icons/md"
 import { FaMagic } from "react-icons/fa"
 import styled from "styled-components"
@@ -40,15 +41,21 @@ function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: Serv
   // Analytics dot: green when GA logging is on, gray when off. The app persists
   // analytics_debug to AsyncStorage; Reactotron reports each write as an
   // asyncStorage.mutation. commands are newest-first, so the first matching
-  // mutation is the latest value.
+  // mutation is the latest value. This value is cached in state (not derived
+  // live from `commands`) so clearing the log elsewhere doesn't erase it.
   const { commands } = useContext(ReactotronContext)
-  const latestDebug = commands.find(
-    (c) =>
-      c.type === "asyncStorage.mutation" &&
-      (c.payload as any)?.action === "setItem" &&
-      (c.payload as any)?.data?.key === "analytics_debug",
-  )
-  const analyticsActive = String((latestDebug?.payload as any)?.data?.value) === "true"
+  const [analyticsActive, setAnalyticsActive] = useState(false)
+  useEffect(() => {
+    const latestDebug = commands.find(
+      (c) =>
+        c.type === "asyncStorage.mutation" &&
+        (c.payload as any)?.action === "setItem" &&
+        (c.payload as any)?.data?.key === "analytics_debug",
+    )
+    if (latestDebug) {
+      setAnalyticsActive(String((latestDebug.payload as any)?.data?.value) === "true")
+    }
+  }, [commands])
   const analyticsDotColor = analyticsActive ? "#2ecc71" : "#6b6b6b"
 
   let serverIcon = MdMobiledataOff
@@ -89,6 +96,7 @@ function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: Serv
         text="Analytics"
         dotColor={analyticsDotColor}
       />
+      <SideBarButton icon={MdNotificationsActive} path="/tools/fcm" text="FCM" />
       <SideBarButton icon={FaMagic} path="/customCommands" text="Custom Commands" iconSize={25} />
 
       <Spacer />

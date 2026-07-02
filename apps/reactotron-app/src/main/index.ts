@@ -7,6 +7,7 @@ import windowStateKeeper from "electron-window-state"
 
 import createMenu from "./menu"
 import { setupAndroidDeviceIPCCommands } from "./utils"
+import { setupFcmIPCCommands } from "./fcm"
 
 const isDevelopment = process.env.NODE_ENV !== "production"
 
@@ -104,4 +105,7 @@ app.on("ready", () => {
 
   // Sets up the electron IPC commands for android functionality on the Help screen.
   setupAndroidDeviceIPCCommands(mainWindow)
+
+  // Sets up the "fcm-send" IPC handler powering the FCM notification sender tab.
+  setupFcmIPCCommands()
 })

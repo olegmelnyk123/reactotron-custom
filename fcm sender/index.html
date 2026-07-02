@@ -1,0 +1,344 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>FCM v1 Notification Sender</title>
+    <style>
+      :root {
+        --bg: #0f1117;
+        --card: #181b24;
+        --line: #2a2f3a;
+        --txt: #e6e8ee;
+        --mut: #9aa3b2;
+        --acc: #4f8cff;
+        --ok: #2ecc71;
+        --err: #ff5d5d;
+      }
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        font:
+          14px/1.5 -apple-system,
+          Segoe UI,
+          Roboto,
+          sans-serif;
+        background: var(--bg);
+        color: var(--txt);
+      }
+      .wrap {
+        max-width: 760px;
+        margin: 0 auto;
+        padding: 24px;
+      }
+      h1 {
+        font-size: 20px;
+        margin: 0 0 4px;
+      }
+      p.sub {
+        color: var(--mut);
+        margin: 0 0 20px;
+      }
+      .card {
+        background: var(--card);
+        border: 1px solid var(--line);
+        border-radius: 12px;
+        padding: 18px;
+        margin-bottom: 16px;
+      }
+      .card h2 {
+        font-size: 13px;
+        text-transform: uppercase;
+        letter-spacing: 0.06em;
+        color: var(--mut);
+        margin: 0 0 12px;
+      }
+      label {
+        display: block;
+        font-size: 12px;
+        color: var(--mut);
+        margin: 10px 0 4px;
+      }
+      input,
+      select,
+      textarea {
+        width: 100%;
+        background: #0e1018;
+        color: var(--txt);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 9px 10px;
+        font: inherit;
+      }
+      textarea {
+        font-family: ui-monospace, Menlo, monospace;
+      }
+      input:focus,
+      select:focus,
+      textarea:focus {
+        outline: none;
+        border-color: var(--acc);
+      }
+      .row {
+        display: grid;
+        grid-template-columns: 1fr 1fr;
+        gap: 12px;
+      }
+      .btn {
+        background: var(--acc);
+        color: #fff;
+        border: 0;
+        border-radius: 9px;
+        padding: 12px 18px;
+        font-weight: 600;
+        cursor: pointer;
+        font-size: 15px;
+      }
+      .btn:active {
+        transform: translateY(1px);
+      }
+      .btn.secondary {
+        background: #262b36;
+      }
+      .actions {
+        display: flex;
+        gap: 10px;
+        align-items: center;
+        margin-top: 6px;
+      }
+      pre {
+        background: #0b0d13;
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 12px;
+        overflow: auto;
+        max-height: 320px;
+        font-size: 12px;
+        white-space: pre-wrap;
+        word-break: break-word;
+      }
+      .resp.ok {
+        border-color: var(--ok);
+      }
+      .resp.err {
+        border-color: var(--err);
+      }
+      .hint {
+        font-size: 11px;
+        color: var(--mut);
+        margin-top: 4px;
+      }
+      .mode-toggle {
+        display: flex;
+        gap: 8px;
+        margin-bottom: 12px;
+      }
+      .mode-toggle button {
+        flex: 1;
+        background: #262b36;
+        color: var(--mut);
+        border: 1px solid var(--line);
+        border-radius: 8px;
+        padding: 8px;
+        cursor: pointer;
+        font: inherit;
+      }
+      .mode-toggle button.active {
+        background: var(--acc);
+        color: #fff;
+        border-color: var(--acc);
+      }
+      .hidden {
+        display: none;
+      }
+    </style>
+  </head>
+  <body>
+    <div class="wrap">
+      <h1>FCM v1 Notification Sender</h1>
+      <p class="sub">
+        Sends to a single device token. Auth via local gcloud ADC. Server:
+        localhost:4000.
+      </p>
+
+      <div class="card">
+        <h2>Target</h2>
+        <label>Project ID</label><input id="projectId" value="REDACTED" />
+        <label>Device FCM token</label>
+        <textarea
+          id="token"
+          rows="2"
+          placeholder="paste device token"
+        ></textarea>
+        <p class="hint">
+          Token field used in Form mode. In Raw mode include token inside the
+          JSON.
+        </p>
+      </div>
+
+      <div class="card">
+        <h2>Mode</h2>
+        <div class="mode-toggle">
+          <button id="modeFormBtn" class="active">Form</button>
+          <button id="modeRawBtn">Raw message JSON</button>
+        </div>
+
+        <div id="formMode">
+          <div class="row">
+            <div>
+              <label>Title</label><input id="title" value="DeepLink Test" />
+            </div>
+            <div><label>Body</label><input id="body" value="Test3" /></div>
+          </div>
+          <label>Image URL (optional)</label><input id="image" value="" />
+          <label>Data (JSON) — flat string map</label>
+          <textarea id="dataJson" rows="8">
+{
+  "deepLink": "",
+  "navType": "deepLink"
+}</textarea
+          >
+          <p class="hint">
+            FCM requires <code>data</code> values be strings. Keys merged into
+            message.data + android.data + apns.payload.
+          </p>
+        </div>
+
+        <div id="rawMode" class="hidden">
+          <label>Raw <code>message</code> object — sent as-is to FCM v1</label>
+          <textarea
+            id="rawJson"
+            rows="24"
+            placeholder='{"notification":{...},"data":{...},"android":{...},"apns":{...},"token":"..."}'
+          ></textarea>
+          <p class="hint">
+            Paste only the inner <code>message</code> object (no outer
+            <code>{"message":...}</code> wrapper). Must include
+            <code>token</code>. Overrides form fields entirely.
+          </p>
+        </div>
+      </div>
+
+      <div class="actions">
+        <button class="btn" id="sendBtn">Send notification</button>
+        <button class="btn secondary" id="previewBtn">Preview JSON</button>
+      </div>
+
+      <div class="card" style="margin-top: 16px">
+        <h2>Response</h2>
+        <pre id="out" class="resp">—</pre>
+      </div>
+    </div>
+
+    <script>
+      const $ = (id) => document.getElementById(id);
+      let mode = "form";
+
+      function setMode(next) {
+        mode = next;
+        const isForm = next === "form";
+        $("formMode").classList.toggle("hidden", !isForm);
+        $("rawMode").classList.toggle("hidden", isForm);
+        $("modeFormBtn").classList.toggle("active", isForm);
+        $("modeRawBtn").classList.toggle("active", !isForm);
+      }
+      $("modeFormBtn").onclick = () => setMode("form");
+      $("modeRawBtn").onclick = () => setMode("raw");
+
+      function buildFormMessage() {
+        const v = (id) => $(id).value.trim();
+        let data = {};
+        const rawData = $("dataJson").value.trim();
+        if (rawData) data = JSON.parse(rawData);
+
+        const message = {
+          notification: {
+            image: v("image"),
+            title: v("title"),
+            body: v("body"),
+          },
+          android: { data: {} },
+          apns: {
+            headers: {},
+            payload: {
+              image: v("image"),
+              aps: {
+                "mutable-content": 1,
+                alert: { title: v("title"), body: v("body") },
+              },
+            },
+          },
+          token: v("token"),
+        };
+
+        message.data = { ...data };
+        Object.assign(message.android.data, data);
+        Object.assign(message.apns.payload, data);
+        return message;
+      }
+
+      function buildRawMessage() {
+        const raw = $("rawJson").value.trim();
+        if (!raw) throw new Error("Raw JSON is empty");
+        const parsed = JSON.parse(raw);
+        const message = parsed.message ? parsed.message : parsed;
+        const tokenField = $("token").value.trim();
+        if (!message.token && tokenField) message.token = tokenField;
+        return message;
+      }
+
+      function buildMessage() {
+        return mode === "raw" ? buildRawMessage() : buildFormMessage();
+      }
+
+      function show(text, cls) {
+        const out = $("out");
+        out.textContent = text;
+        out.className = "resp" + (cls ? " " + cls : "");
+      }
+
+      $("previewBtn").onclick = () => {
+        try {
+          show(JSON.stringify({ message: buildMessage() }, null, 2));
+        } catch (e) {
+          show("Invalid JSON: " + e.message, "err");
+        }
+      };
+
+      $("sendBtn").onclick = async () => {
+        let message;
+        try {
+          message = buildMessage();
+        } catch (e) {
+          return show("Invalid JSON: " + e.message, "err");
+        }
+        if (!message.token)
+          return show(
+            "Device token is required (in token field or raw JSON).",
+            "err",
+          );
+        show("Sending…");
+        try {
+          const res = await fetch("/send", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              projectId: $("projectId").value.trim(),
+              message,
+            }),
+          });
+          const text = await res.text();
+          let pretty = text;
+          try {
+            pretty = JSON.stringify(JSON.parse(text), null, 2);
+          } catch {}
+          show(pretty, res.ok ? "ok" : "err");
+        } catch (e) {
+          show(String(e), "err");
+        }
+      };
+    </script>
+  </body>
+</html>

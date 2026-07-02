@@ -11,6 +11,7 @@ function Analytics() {
       icon={MdInsights}
       emptyText="No analytics events yet"
       filter={(c) => c.type === "display" && !!c.payload?.name?.startsWith("📈")}
+      titleNoWrap
     />
   )
 }

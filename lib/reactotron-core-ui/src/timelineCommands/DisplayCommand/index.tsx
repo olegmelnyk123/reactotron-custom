@@ -43,6 +43,7 @@ const DisplayCommand: FunctionComponent<Props> = ({
   isOpen,
   setIsOpen,
   copyToClipboard,
+  titleNoWrap,
 }) => {
   const { payload, date, deltaTime, important } = command
 
@@ -68,6 +69,7 @@ const DisplayCommand: FunctionComponent<Props> = ({
       isTagged
       isOpen={isOpen}
       setIsOpen={setIsOpen}
+      titleNoWrap={titleNoWrap}
     >
       {payload.value && <ContentView value={payload.value} />}
       {imageUrl && (

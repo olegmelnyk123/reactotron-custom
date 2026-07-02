@@ -1,5 +1,5 @@
 import React from "react"
-import styled from "styled-components"
+import styled, { css } from "styled-components"
 import {
   MdLabel as TagIcon,
   MdExpandLess as IconOpen,
@@ -37,20 +37,38 @@ const TagContainer = styled.div`
   margin-right: 4px;
 `
 
-const TitleContainer = styled.div`
+interface TitleContainerProps {
+  $noWrap?: boolean
+}
+const TitleContainer = styled.div<TitleContainerProps>`
   display: flex;
   text-align: left;
   width: 168px;
+  ${(props) =>
+    props.$noWrap &&
+    css`
+      width: auto;
+      flex: 0 0 auto;
+    `}
 `
 interface TitleTextProps {
   $isImportant: boolean
+  $noWrap?: boolean
 }
 const TitleText = styled.div.attrs(() => ({}))<TitleTextProps>`
   display: flex;
+  align-items: center;
   color: ${(props) => (props.$isImportant ? props.theme.tagComplement : props.theme.tag)};
   background-color: ${(props) => (props.$isImportant ? props.theme.tag : "transparent")};
   border-radius: 4px;
   padding: 4px 8px;
+`
+const TitleLabel = styled.span<{ $noWrap?: boolean }>`
+  ${(props) =>
+    props.$noWrap &&
+    css`
+      white-space: nowrap;
+    `}
 `
 
 const PreviewContainer = styled.div`
@@ -98,6 +116,7 @@ interface Props {
   isImportant?: boolean
   isTagged?: boolean
   responseStatusCode?: number
+  titleNoWrap?: boolean
 }
 
 function stopPropagation(
@@ -121,6 +140,7 @@ const TimelineCommand: React.FC<React.PropsWithChildren<Props>> = ({
   isImportant,
   isTagged,
   responseStatusCode,
+  titleNoWrap,
   children,
 }) => {
   const ExpandIcon = isOpen ? IconOpen : IconClosed
@@ -131,14 +151,16 @@ const TimelineCommand: React.FC<React.PropsWithChildren<Props>> = ({
         <TimestampContainer>
           <Timestamp date={date} deltaTime={deltaTime} />
         </TimestampContainer>
-        <TitleContainer>
-          <TitleText $isImportant={isImportant}>
+        <TitleContainer $noWrap={titleNoWrap}>
+          <TitleText $isImportant={isImportant} $noWrap={titleNoWrap}>
             {isTagged && (
               <TagContainer>
                 <TagIcon size={16} />
               </TagContainer>
             )}
-            {title} {responseStatusCode ? `(${responseStatusCode})` : ""}
+            <TitleLabel $noWrap={titleNoWrap}>
+              {title} {responseStatusCode ? `(${responseStatusCode})` : ""}
+            </TitleLabel>
           </TitleText>
         </TitleContainer>
         {!isOpen && <PreviewContainer>{preview}</PreviewContainer>}
