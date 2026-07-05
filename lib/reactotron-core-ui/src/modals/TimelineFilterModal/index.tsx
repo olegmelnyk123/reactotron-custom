@@ -58,6 +58,10 @@ interface Props {
   onClose: () => void
   hiddenCommands: CommandTypeKey[]
   setHiddenCommands: (hiddenCommands: CommandTypeKey[]) => void
+  // Warnings are a Log sub-type (level === "warn"), not a distinct CommandType,
+  // so they get their own flag rather than living in hiddenCommands.
+  hideWarnings: boolean
+  setHideWarnings: (hideWarnings: boolean) => void
 }
 
 const TimelineFilterModal: FunctionComponent<Props> = ({
@@ -65,6 +69,8 @@ const TimelineFilterModal: FunctionComponent<Props> = ({
   onClose,
   hiddenCommands,
   setHiddenCommands,
+  hideWarnings,
+  setHideWarnings,
 }) => {
   const toggleAllOn = () => {
     // To turn everything on we need the list to be empty.
@@ -114,6 +120,14 @@ const TimelineFilterModal: FunctionComponent<Props> = ({
             <div key={sectionIdx}>
               <GroupName>{section.name}</GroupName>
               {options}
+              {section.name === "Informational" && (
+                // Off by default: warnings are shown until this is checked.
+                <Checkbox
+                  label="Hide Warnings"
+                  onToggle={() => setHideWarnings(!hideWarnings)}
+                  isChecked={hideWarnings}
+                />
+              )}
             </div>
           )
         })}

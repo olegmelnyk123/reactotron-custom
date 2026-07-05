@@ -7,7 +7,14 @@ import {
   EmptyState,
 } from "reactotron-core-ui"
 import { CommandType } from "reactotron-core-contract"
-import { MdDelete, MdAdd, MdDeleteSweep, MdNotificationsNone, MdImportExport } from "react-icons/md"
+import {
+  MdDelete,
+  MdAdd,
+  MdDeleteSweep,
+  MdNotificationsNone,
+  MdImportExport,
+  MdStorage,
+} from "react-icons/md"
 import styled from "styled-components"
 import { getApplicationKeyMap } from "react-hotkeys"
 
@@ -83,6 +90,14 @@ function Subscriptions() {
       <Header
         isDraggable
         tabs={[
+          {
+            text: "Stores",
+            icon: MdStorage,
+            isActive: false,
+            onClick: () => {
+              window.location.hash = "#/state/stores"
+            },
+          },
           {
             text: "Subscriptions",
             icon: MdNotificationsNone,

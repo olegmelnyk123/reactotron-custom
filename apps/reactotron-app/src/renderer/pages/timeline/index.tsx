@@ -23,7 +23,6 @@ import {
   MdReorder,
   MdDownload,
   MdVerticalAlignBottom,
-  MdWarning,
 } from "react-icons/md"
 import { FaTimes } from "react-icons/fa"
 import styled from "styled-components"
@@ -85,6 +84,8 @@ export const ButtonContainer = styled.div`
   cursor: pointer;
 `
 
+const HIDE_WARNINGS_KEY = "ReactotronHideWarnings"
+
 function Timeline() {
   const { sendCommand, clearCommands, commands, openDispatchModal } = useContext(ReactotronContext)
   const {
@@ -102,7 +103,23 @@ function Timeline() {
     setHiddenCommands,
   } = useContext(TimelineContext)
 
-  const [hideWarnings, setHideWarnings] = useState(false)
+  // Hide Warnings lives in the Timeline filter modal (under Informational), off
+  // by default. Persisted so the choice survives navigation / reloads.
+  const [hideWarnings, setHideWarnings] = useState<boolean>(() => {
+    try {
+      return localStorage.getItem(HIDE_WARNINGS_KEY) === "true"
+    } catch {
+      return false
+    }
+  })
+  const updateHideWarnings = (value: boolean) => {
+    setHideWarnings(value)
+    try {
+      localStorage.setItem(HIDE_WARNINGS_KEY, String(value))
+    } catch {
+      // ignore persistence failures
+    }
+  }
 
   let filteredCommands
   try {
@@ -196,15 +213,6 @@ function Timeline() {
             },
           },
           {
-            tip: hideWarnings ? "Show Warnings" : "Hide Warnings",
-            icon: (props: any) => (
-              <MdWarning {...props} color={hideWarnings ? "#2ecc71" : undefined} />
-            ),
-            onClick: () => {
-              setHideWarnings((prev) => !prev)
-            },
-          },
-          {
             tip: "Clear",
             icon: MdDeleteSweep,
             onClick: () => {
@@ -280,6 +288,8 @@ function Timeline() {
         }}
         hiddenCommands={hiddenCommands}
         setHiddenCommands={setHiddenCommands}
+        hideWarnings={hideWarnings}
+        setHideWarnings={updateHideWarnings}
       />
     </Container>
   )

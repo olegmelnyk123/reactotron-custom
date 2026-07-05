@@ -43,11 +43,13 @@ function useSubscriptions() {
 
   // Load up saved subscriptions!
   useEffect(() => {
-    // Default to subscribing the whole store root ("") on first run so the State
-    // tab shows live data without a manual subscription; a saved choice (even an
-    // empty array after the user clears it) is respected once present.
+    // Default to NO live subscription on first run. The State browser shows every
+    // store from a static snapshot; streaming (which serializes a store subtree on
+    // every MobX mutation) is opt-in per store via the "live" toggle. Subscribing
+    // the whole root ("") by default made the app re-serialize the entire store
+    // graph on every change — the perf hit we're removing here.
     const stored = localStorage.getItem(StorageKey.Subscriptions)
-    const subscriptions = stored ? JSON.parse(stored) : [""]
+    const subscriptions = stored ? JSON.parse(stored) : []
 
     dispatch({
       type: "SUBSCRIPTIONS_SET",

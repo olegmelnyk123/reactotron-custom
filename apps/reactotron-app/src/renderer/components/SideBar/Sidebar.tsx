@@ -1,5 +1,5 @@
 import React, { useContext, useEffect, useState } from "react"
-import { ReactotronContext } from "reactotron-core-ui"
+import { ReactotronContext, CustomCommandsContext } from "reactotron-core-ui"
 import {
   MdReorder,
   MdAssignment,
@@ -11,6 +11,8 @@ import {
   MdStorage,
   MdInsights,
   MdNotificationsActive,
+  MdToggleOn,
+  MdToggleOff,
 } from "react-icons/md"
 import { FaMagic } from "react-icons/fa"
 import styled from "styled-components"
@@ -37,13 +39,42 @@ const Spacer = styled.div`
   flex: 1;
 `
 
+// Row that puts the Analytics nav button and its debug toggle side by side.
+const AnalyticsRow = styled.div`
+  display: flex;
+  flex-direction: row;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+`
+
+// Compact analytics_debug toggle sitting next to the Analytics icon. The switch
+// is rotated 90° so it reads vertically (on = top, off = bottom).
+const DebugToggle = styled.div<{ $active: boolean }>`
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  cursor: pointer;
+  font-size: 9px;
+  color: ${(props) => (props.$active ? "#2ecc71" : props.theme.foregroundDark)};
+
+  svg {
+    transform: rotate(-90deg);
+  }
+
+  &:hover {
+    opacity: 0.8;
+  }
+`
+
 function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: ServerStatus }) {
-  // Analytics dot: green when GA logging is on, gray when off. The app persists
-  // analytics_debug to AsyncStorage; Reactotron reports each write as an
+  // analytics_debug on/off state drives the sidebar toggle below. The app
+  // persists analytics_debug to AsyncStorage; Reactotron reports each write as an
   // asyncStorage.mutation. commands are newest-first, so the first matching
-  // mutation is the latest value. This value is cached in state (not derived
-  // live from `commands`) so clearing the log elsewhere doesn't erase it.
+  // mutation is the latest value. Cached in state (not derived live from
+  // `commands`) so clearing the log elsewhere doesn't erase it.
   const { commands } = useContext(ReactotronContext)
+  const { sendCustomCommand } = useContext(CustomCommandsContext)
   const [analyticsActive, setAnalyticsActive] = useState(false)
   useEffect(() => {
     const latestDebug = commands.find(
@@ -56,7 +87,13 @@ function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: Serv
       setAnalyticsActive(String((latestDebug.payload as any)?.data?.value) === "true")
     }
   }, [commands])
-  const analyticsDotColor = analyticsActive ? "#2ecc71" : "#6b6b6b"
+  // Fire the app's registered custom command to flip analytics_debug — identical
+  // to pressing it on the Custom Commands page. The app persists the new value to
+  // AsyncStorage, which flows back as an asyncStorage.mutation and updates the
+  // dot / toggle state above.
+  const toggleAnalyticsDebug = () => {
+    sendCustomCommand?.("Toggle analytics_debug", {})
+  }
 
   let serverIcon = MdMobiledataOff
   let iconColor
@@ -84,18 +121,23 @@ function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: Serv
       <SideBarButton icon={MdReorder} path="/timeline" text="Timeline" />
       <SideBarButton
         icon={MdAssignment}
-        path="/state/subscriptions"
+        path="/state/stores"
         matchPath="/state"
         text="State"
       />
       <SideBarButton icon={MdLanguage} path="/loggers/network" text="Network" />
       <SideBarButton icon={MdStorage} path="/loggers/mobx" text="MobX Actions" />
-      <SideBarButton
-        icon={MdInsights}
-        path="/loggers/analytics"
-        text="Analytics"
-        dotColor={analyticsDotColor}
-      />
+      <AnalyticsRow>
+        <SideBarButton icon={MdInsights} path="/loggers/analytics" text="Analytics" />
+        <DebugToggle
+          $active={analyticsActive}
+          onClick={toggleAnalyticsDebug}
+          title="Toggle GA analytics_debug logging"
+        >
+          {analyticsActive ? <MdToggleOn size={26} /> : <MdToggleOff size={26} />}
+          {analyticsActive ? "ON" : "OFF"}
+        </DebugToggle>
+      </AnalyticsRow>
       <SideBarButton icon={MdNotificationsActive} path="/tools/fcm" text="FCM" />
       <SideBarButton icon={FaMagic} path="/customCommands" text="Custom Commands" iconSize={25} />
 

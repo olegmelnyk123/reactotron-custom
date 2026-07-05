@@ -2,12 +2,15 @@ import React, { FunctionComponent } from "react"
 
 import useSubscriptions from "./useSubscriptions"
 import useSnapshots, { Snapshot } from "./useSnapshots"
+import useStores from "./useStores"
 
 interface Context {
   subscriptions: string[]
   addSubscription: (path: string) => void
   removeSubscription: (path: string) => void
   clearSubscriptions: () => void
+  stores: Record<string, any>
+  requestStores: () => void
   snapshots: Snapshot[]
   isSnapshotRenameModalOpen: boolean
   renameingSnapshot: Snapshot
@@ -24,6 +27,8 @@ const StateContext = React.createContext<Context>({
   addSubscription: null,
   removeSubscription: null,
   clearSubscriptions: null,
+  stores: {},
+  requestStores: null,
   snapshots: [],
   isSnapshotRenameModalOpen: false,
   renameingSnapshot: null,
@@ -38,6 +43,8 @@ const StateContext = React.createContext<Context>({
 const Provider: FunctionComponent<any> = ({ children }) => {
   const { subscriptions, addSubscription, removeSubscription, clearSubscriptions } =
     useSubscriptions()
+
+  const { stores, requestStores } = useStores()
 
   const {
     snapshots,
@@ -58,6 +65,8 @@ const Provider: FunctionComponent<any> = ({ children }) => {
         addSubscription,
         removeSubscription,
         clearSubscriptions,
+        stores,
+        requestStores,
         snapshots,
         isSnapshotRenameModalOpen,
         renameingSnapshot,

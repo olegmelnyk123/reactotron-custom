@@ -138,10 +138,10 @@ describe("contexts/State/useSubscriptions", () => {
         result.current.removeSubscription("test3")
       })
 
+      // Removing a path that isn't subscribed is a no-op: the list is unchanged
+      // and no subscribe command is sent to the app (loading does not stream).
       expect(result.current.subscriptions).toEqual(["test", "test2"])
-      expect(contextValues.sendCommand).toHaveBeenCalledWith("state.values.subscribe", {
-        paths: ["test", "test2"],
-      })
+      expect(contextValues.sendCommand).not.toHaveBeenCalled()
       expect(localStorage.getItem(StorageKey.Subscriptions)).toEqual(
         JSON.stringify(["test", "test2"])
       )

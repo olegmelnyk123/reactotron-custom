@@ -9,6 +9,7 @@ import RootModals from "./RootModals"
 
 import Home from "./pages/home"
 import Timeline from "./pages/timeline"
+import StateBrowser from "./pages/state/StateBrowser"
 import Subscriptions from "./pages/state/Subscriptions"
 import Snapshots from "./pages/state/Snapshots"
 import Overlay from "./pages/reactNative/Overlay"
@@ -60,6 +61,7 @@ function App() {
                 <Route path="/timeline" element={<Timeline />} />
 
                 {/* State */}
+                <Route path="/state/stores" element={<StateBrowser />} />
                 <Route path="/state/subscriptions" element={<Subscriptions />} />
                 <Route path="/state/snapshots" element={<Snapshots />} />
 

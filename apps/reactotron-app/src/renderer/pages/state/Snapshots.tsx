@@ -18,6 +18,7 @@ import {
   MdImportExport,
   MdCallReceived,
   MdFileDownload,
+  MdStorage,
 } from "react-icons/md"
 
 const Container = styled.div`
@@ -150,6 +151,14 @@ function Snapshots() {
       <Header
         isDraggable
         tabs={[
+          {
+            text: "Stores",
+            icon: MdStorage,
+            isActive: false,
+            onClick: () => {
+              window.location.hash = "#/state/stores"
+            },
+          },
           {
             text: "Subscriptions",
             icon: MdNotificationsNone,
