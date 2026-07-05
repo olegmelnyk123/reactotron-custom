@@ -15,7 +15,7 @@ const DEFAULT_DATA = `{
   "navType": "deepLink"
 }`
 
-const STORAGE_KEYS = { projectId: "fcm.projectId", token: "fcm.token" }
+const STORAGE_KEYS = { projectId: "fcm.projectId", token: "fcm.token", data: "fcm.data" }
 
 const load = (key: string, fallback: string) => {
   if (typeof window === "undefined" || !window.localStorage) return fallback
@@ -152,12 +152,12 @@ type Status = "ok" | "err" | undefined
 
 function Fcm() {
   const [mode, setMode] = useState<Mode>("form")
-  const [projectId, setProjectId] = useState(() => load(STORAGE_KEYS.projectId, "REDACTED"))
+  const [projectId, setProjectId] = useState(() => load(STORAGE_KEYS.projectId, ""))
   const [token, setToken] = useState(() => load(STORAGE_KEYS.token, ""))
   const [title, setTitle] = useState("DeepLink Test")
   const [body, setBody] = useState("Test3")
   const [image, setImage] = useState("")
-  const [dataJson, setDataJson] = useState(DEFAULT_DATA)
+  const [dataJson, setDataJson] = useState(() => load(STORAGE_KEYS.data, DEFAULT_DATA))
   const [rawJson, setRawJson] = useState("")
   const [out, setOut] = useState("—")
   const [status, setStatus] = useState<Status>(undefined)
@@ -170,6 +170,10 @@ function Fcm() {
   const onToken = (v: string) => {
     setToken(v)
     save(STORAGE_KEYS.token, v)
+  }
+  const onData = (v: string) => {
+    setDataJson(v)
+    save(STORAGE_KEYS.data, v)
   }
 
   const show = (text: string, s?: Status) => {
@@ -293,7 +297,7 @@ function Fcm() {
             <Label>Image URL (optional)</Label>
             <Input value={image} onChange={(e) => setImage(e.target.value)} />
             <Label>Data (JSON) — flat string map</Label>
-            <TextArea rows={8} value={dataJson} onChange={(e) => setDataJson(e.target.value)} />
+            <TextArea rows={8} value={dataJson} onChange={(e) => onData(e.target.value)} />
             <Hint>FCM requires data values be strings. Keys merged into message.data + android.data + apns.payload.</Hint>
           </>
         ) : (
