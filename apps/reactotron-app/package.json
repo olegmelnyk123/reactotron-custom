@@ -106,7 +106,8 @@
     "webpack": "^4.47.0"
   },
   "build": {
-    "productName": "Reactotron",
+    "productName": "reactotron_custom_1.0",
+    "artifactName": "reactotron_custom_1.0-${arch}.${ext}",
     "appId": "com.reactotron.app",
     "files": [
       "src/dist/",
@@ -131,13 +132,14 @@
       ]
     },
     "mac": {
+      "target": [
+        "dmg"
+      ],
       "hardenedRuntime": true,
       "gatekeeperAssess": false,
       "entitlements": "entitlements.mac.plist",
       "entitlementsInherit": "entitlements.mac.plist",
-      "notarize": {
-        "teamId": "L7YNDPLSEB"
-      }
+      "notarize": false
     },
     "win": {
       "icon": "./icon.png",

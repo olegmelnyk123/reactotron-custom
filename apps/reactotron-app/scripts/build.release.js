@@ -32,11 +32,15 @@ if (isCi) {
 // #endregion
 
 /** @type {Record<typeof BUILD_TARGET, string>} @see https://electron.build/cli.html */
-const targetFlags = { macos: "--macos --arm64 --x64", windows: "--windows", linux: "--linux" }
+const targetFlags = { macos: "--macos --arm64", windows: "--windows", linux: "--linux" }
 let flags = `${targetFlags[BUILD_TARGET]} --publish never`
 
 if (skipSigning) {
-  flags += " -c.mac.identity=null"
+  // Ad-hoc sign ("-") instead of not signing at all ("null"). Unsigned apps are
+  // fully blocked by Gatekeeper ("Apple could not verify…"); an ad-hoc signature
+  // lets the app run after a one-time `xattr -cr <app>` (or right-click → Open),
+  // without needing an Apple Developer ID / notarization.
+  flags += " -c.mac.identity=-"
 }
 
 /**
