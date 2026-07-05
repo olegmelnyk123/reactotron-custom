@@ -20,6 +20,7 @@ export interface TimelineCommandPropsEx<T> {
   openDispatchDialog?: (action: string) => void
   dispatchAction?: (action: any) => void
   titleNoWrap?: boolean
+  onOpen?: () => void
 }
 
 export interface TimelineCommandProps<T> extends TimelineCommandPropsEx<T> {
@@ -110,7 +111,12 @@ export function buildTimelineCommand<T>(
 ) {
   // eslint-disable-next-line react/display-name
   return (props: TimelineCommandPropsEx<T>) => {
-    const [isOpen, setIsOpen] = useState(startOpen)
+    const [isOpen, setIsOpenState] = useState(startOpen)
+
+    const setIsOpen = (open: boolean) => {
+      if (open) props.onOpen?.()
+      setIsOpenState(open)
+    }
 
     return (
       <TimelineCommandErrorBoundary command={props.command}>

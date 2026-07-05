@@ -1,4 +1,4 @@
-import React, { useContext, useMemo, useState } from "react"
+import React, { useContext, useEffect, useMemo, useRef, useState } from "react"
 import { clipboard } from "electron"
 import fs from "fs"
 import {
@@ -7,7 +7,7 @@ import {
   ReactotronContext,
   timelineCommandResolver,
 } from "reactotron-core-ui"
-import { MdSearch, MdDeleteSweep } from "react-icons/md"
+import { MdSearch, MdDeleteSweep, MdVerticalAlignBottom } from "react-icons/md"
 import { FaTimes } from "react-icons/fa"
 import type { IconType } from "react-icons"
 import styled from "styled-components"
@@ -85,6 +85,8 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
   const { sendCommand, commands, clearCommands, openDispatchModal } =
     useContext(ReactotronContext)
   const [search, setSearch] = useState("")
+  const [autoScroll, setAutoScroll] = useState(true)
+  const listRef = useRef<HTMLDivElement>(null)
 
   const dispatchAction = (action: any) => sendCommand("state.action.dispatch", { action })
 
@@ -103,12 +105,27 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
     return matched.reverse()
   }, [commands, filter, search])
 
+  useEffect(() => {
+    if (autoScroll && listRef.current) {
+      listRef.current.scrollTop = listRef.current.scrollHeight
+    }
+  }, [rows.length, autoScroll])
+
   return (
     <Container>
       <Header
         title={title}
         isDraggable
         actions={[
+          {
+            tip: autoScroll ? "Auto-scroll: on" : "Auto-scroll: off",
+            icon: (props: any) => (
+              <MdVerticalAlignBottom {...props} color={autoScroll ? "#2ecc71" : undefined} />
+            ),
+            onClick: () => {
+              setAutoScroll((prev) => !prev)
+            },
+          },
           {
             tip: "Clear",
             icon: MdDeleteSweep,
@@ -133,7 +150,7 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
       {rows.length === 0 ? (
         <EmptyState icon={icon} title={emptyText} />
       ) : (
-        <List>
+        <List ref={listRef}>
           {rows.map((command) => {
             const CommandComponent = timelineCommandResolver(command.type)
             if (!CommandComponent) return null
@@ -147,6 +164,7 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
                 dispatchAction={dispatchAction}
                 openDispatchDialog={openDispatchModal}
                 titleNoWrap={titleNoWrap}
+                onOpen={() => setAutoScroll(false)}
               />
             )
           })}

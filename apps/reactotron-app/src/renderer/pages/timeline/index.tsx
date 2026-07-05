@@ -1,4 +1,4 @@
-import React, { useCallback, useContext, useMemo } from "react"
+import React, { useCallback, useContext, useEffect, useMemo, useRef, useState } from "react"
 import { clipboard, shell } from "electron"
 import fs from "fs"
 import os from "os"
@@ -14,6 +14,7 @@ import {
   TimelineContext,
   RandomJoke,
 } from "reactotron-core-ui"
+import { CommandType } from "reactotron-core-contract"
 import {
   MdSearch,
   MdDeleteSweep,
@@ -21,6 +22,8 @@ import {
   MdSwapVert,
   MdReorder,
   MdDownload,
+  MdVerticalAlignBottom,
+  MdWarning,
 } from "react-icons/md"
 import { FaTimes } from "react-icons/fa"
 import styled from "styled-components"
@@ -99,6 +102,8 @@ function Timeline() {
     setHiddenCommands,
   } = useContext(TimelineContext)
 
+  const [hideWarnings, setHideWarnings] = useState(false)
+
   let filteredCommands
   try {
     filteredCommands = filterCommands(commands, search, hiddenCommands)
@@ -107,9 +112,24 @@ function Timeline() {
     filteredCommands = commands
   }
 
+  if (hideWarnings) {
+    filteredCommands = filteredCommands.filter(
+      (c) => !(c.type === CommandType.Log && (c.payload as any)?.level === "warn")
+    )
+  }
+
   if (isReversed) {
     filteredCommands = filteredCommands.reverse()
   }
+
+  const [autoScroll, setAutoScroll] = useState(true)
+  const timelineRef = useRef<HTMLDivElement>(null)
+
+  // Newest command sits at the end when reversed, at the start otherwise.
+  useEffect(() => {
+    if (!autoScroll || !timelineRef.current) return
+    timelineRef.current.scrollTop = isReversed ? timelineRef.current.scrollHeight : 0
+  }, [filteredCommands.length, autoScroll, isReversed])
 
   const dispatchAction = (action: any) => {
     sendCommand("state.action.dispatch", { action })
@@ -139,6 +159,15 @@ function Timeline() {
         isDraggable
         actions={[
           {
+            tip: autoScroll ? "Auto-scroll: on" : "Auto-scroll: off",
+            icon: (props: any) => (
+              <MdVerticalAlignBottom {...props} color={autoScroll ? "#2ecc71" : undefined} />
+            ),
+            onClick: () => {
+              setAutoScroll((prev) => !prev)
+            },
+          },
+          {
             tip: "Export Log",
             icon: MdDownload,
             onClick: () => {
@@ -164,6 +193,15 @@ function Timeline() {
             icon: MdSwapVert,
             onClick: () => {
               toggleReverse()
+            },
+          },
+          {
+            tip: hideWarnings ? "Show Warnings" : "Hide Warnings",
+            icon: (props: any) => (
+              <MdWarning {...props} color={hideWarnings ? "#2ecc71" : undefined} />
+            ),
+            onClick: () => {
+              setHideWarnings((prev) => !prev)
             },
           },
           {
@@ -193,7 +231,7 @@ function Timeline() {
           </SearchContainer>
         )}
       </Header>
-      <TimelineContainer>
+      <TimelineContainer ref={timelineRef}>
         {filteredCommands.length === 0 ? (
           <EmptyState icon={MdReorder} title="No Activity">
             <HelpMessage>
@@ -226,6 +264,7 @@ function Timeline() {
                   sendCommand={sendCommand}
                   dispatchAction={dispatchAction}
                   openDispatchDialog={openDispatchModal}
+                  onOpen={() => setAutoScroll(false)}
                 />
               )
             }
