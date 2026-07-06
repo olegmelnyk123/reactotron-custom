@@ -1,97 +1,80 @@
+# Reactotron Custom
 
-REACTOTRON_CUSTOM CLIENT, ADAPTED FOR THE PERSONAL NEEDS
+A personal fork of **[Reactotron](https://github.com/infinitered/reactotron)** by
+[Infinite Red](https://infinite.red) — the desktop debugger for React and React Native apps —
+adapted with extra tooling for a specific React Native workflow.
 
+> This is an unofficial fork. For the real thing, docs, and support, go to the original repo:
+> **https://github.com/infinitered/reactotron**. All credit for Reactotron goes to Infinite Red
+> and its contributors.
 
+This README only covers **what differs from upstream**. Everything else works exactly as documented
+in the [official docs](https://docs.infinite.red/reactotron/).
 
+---
 
+## Added
 
+**Per-logger tabs** — dedicated sidebar tabs that scope the timeline to one stream, each with its
+own search and clear:
+- **Network** 🌐 — API requests/responses only.
+- **MobX Actions** 🗄️ — named MobX actions.
+- **Analytics** 📈 — analytics events.
 
+**State → Stores browser** — a new State tab that lists every MobX store from a one-shot snapshot.
+Stores are collapsed by default; **expanding a store subscribes it live, collapsing pauses it**.
+Streaming only happens while the tab is open, so the app no longer re-serializes its whole store
+graph on every mutation — a large dev-runtime performance win over subscribing the root.
 
-# ![Reactotron Logo](./docs/plugins/images/readme/Reactotron-128.png)
+**Analytics debug toggle (sidebar)** — a vertical switch next to the Analytics tab that flips the
+app's `analytics_debug` flag live via a registered custom command.
 
-[Join our Community Slack](http://community.infinite.red/)
+**Custom Commands → Hidden tab** — hide/unhide registered custom commands so the list stays focused;
+the analytics-debug command is hidden by default (it lives in the sidebar toggle instead).
 
-## Introduction
+**Timeline → Hide Warnings filter** — a checkbox in the timeline filter modal (under Informational),
+off by default, to drop `warn`-level logs.
 
-Reactotron is a powerful debugger for React and React Native applications. It provides an easy-to-use interface for developers to monitor their application's **state, network requests, and performance metrics** and can be used for any size of project, from small personal apps to large-scale enterprise applications. The OG debugger at [Infinite Red](https://infinite.red) that we use on a day-to-day basis to build client apps. Additionally, Reactotron is completely open source and free to use, making it an invaluable tool for developers at all levels of experience.
+**Tools → FCM Sender** — send a test FCM v1 push notification to a single device token, authenticated
+with your local `gcloud` Application Default Credentials (handled in the main process; guards against
+broadcast targets).
 
-We recommend that you watch [Darin Wilson's](https://github.com/darinwilson) talk at [Chain React](https://chainreactconf.com/): [Chain React 2018: Debugging and Beyond with Reactotron](https://www.youtube.com/watch?v=UiPo9A9k7xc)!
+**Tools → Deep Link** — open a deep link on a booted iOS simulator (`simctl`) or a connected Android
+emulator/device (`adb`) via `npx uri-scheme`. Includes a configurable URL template, screen-name
+substitution, URL validation, and a **QR code** of the resolved link to open it on a physical iPhone
+(which `simctl` can't drive).
 
-## Reactotron Superpowers
+**Storage reset on version change** — persisted renderer state is wiped on a version bump / fresh
+install, so a bad saved value can no longer keep the app stuck in a broken state across launches.
 
-Use Reactotron to:
+## Removed / changed
 
-- view your application state
-- show API requests & responses
-- perform quick performance benchmarks
-- subscribe to parts of your application state
-- display messages similar to `console.log`
-- track global errors with source-mapped stack traces including saga stack traces!
-- dispatch actions like a government-run mind control experiment
-- hot swap your app's state using Redux or mobx-state-tree
-- show image overlay in React Native
-- track your Async Storage in React Native
+- **Removed** the React Native image-overlay / storybook tab from the sidebar.
+- **Moved** "Hide Warnings" from a timeline header button into the filter modal checkbox above.
+- **State subscriptions no longer default to the whole store root** — nothing streams until you
+  expand a store, and the MobX action logger is batched and capped to bound cost.
+- **Build is macOS Apple Silicon (arm64) only, unsigned/ad-hoc.** First launch needs a one-time
+  quarantine clear (see below).
 
-You plug it into your app as a dev dependency so it adds nothing to your production builds.
+## Install (macOS, Apple Silicon)
 
-### Desktop
+Grab the latest `reactotron_custom_<version>-arm64.dmg` from the
+[Releases](https://github.com/olegmelnyk123/reactotron-custom/releases) page, then:
 
-Reactotron on the left, demo React Native app on the right.
+1. Open the DMG and drag the app to Applications.
+2. It's unsigned, so Gatekeeper blocks the first launch. Clear quarantine once, then open normally:
 
-![Desktop](./docs/plugins/images/readme/reactotron-demo-app.gif)
+   ```bash
+   xattr -cr /Applications/reactotron_custom_<version>.app
+   ```
 
-## Installation
+## Setup in your app
 
-On the [Releases](https://github.com/infinitered/reactotron/releases?q=reactotron-app&expanded=true) page, navigate to the latest `reactotron-app` release to find the newest version of:
-
-- macOS (x64 & arm64)
-- Linux (32-bit & 64-bit)
-- Windows (32-bit & 64-bit)
-
-## How to setup Reactotron in our app
-
-- [**React Native**](https://docs.infinite.red/reactotron/quick-start/react-native/)
-- [**React**](https://docs.infinite.red/reactotron/quick-start/react-js/)
-
-## How to use Reactotron's features/plugins
-
-- [**Track Global Errors**](https://docs.infinite.red/reactotron/plugins/track-global-errors/)
-- [**Track Global Logs**](https://docs.infinite.red/reactotron/plugins/track-global-logs/)
-- [**Networking**](https://docs.infinite.red/reactotron/plugins/networking/)
-- [**Async Storage**](https://docs.infinite.red/reactotron/plugins/async-storage/)
-- [**React Native MMKV**](https://docs.infinite.red/reactotron/plugins/react-native-mmkv/)
-- [**Benchmark**](https://docs.infinite.red/reactotron/plugins/benchmark/)
-- [**apisauce**](https://docs.infinite.red/reactotron/plugins/apisauce/)
-- [**Overlay**](https://docs.infinite.red/reactotron/plugins/overlay/)
-- [**MST**](https://docs.infinite.red/reactotron/plugins/mst/)
-- [**Redux**](https://docs.infinite.red/reactotron/plugins/redux/)
-- [**Open in Editor**](https://docs.infinite.red/reactotron/plugins/open-in-editor/)
-- [**Custom Commands**](https://docs.infinite.red/reactotron/custom-commands/)
-
-## Tips and Tricks
-
-[Some tips that will elevate your Reactotron experience.](https://docs.infinite.red/reactotron/tips/)
-
-## Bug Reports
-
-When reporting problems with Reactotron, use the provided example app located in `app/example-app` to replicate the issue. This approach enables us to isolate and expedite the resolution of the problem.
-
-## Want to contribute? Here are some helpful reading materials
-
-- [**Contributing**](https://docs.infinite.red/reactotron/contributing/)
-- [**Architecture**](https://docs.infinite.red/reactotron/contributing/architecture/)
-- [**Monorepo**](https://docs.infinite.red/reactotron/contributing/monorepo/)
-- [**Release**](https://docs.infinite.red/reactotron/contributing/releasing/)
-
-## Troubleshooting
-
-- [**React Native iOS**](https://docs.infinite.red/reactotron/troubleshooting/#react-native-ios)
-- [**React Native Android**](https://docs.infinite.red/reactotron/troubleshooting/#react-native-android)
+Identical to upstream — see the official
+[React Native](https://docs.infinite.red/reactotron/quick-start/react-native/) /
+[React](https://docs.infinite.red/reactotron/quick-start/react-js/) quick-start guides.
 
 ## Credits
 
-Reactotron is developed by [Infinite Red](https://infinite.red), [@rmevans9](https://github.com/rmevans9), and 70+ amazing contributors! Special thanks to [@skellock](https://github.com/skellock) for originally creating Reactotron while at Infinite Red.
-
-## Premium Support
-
-[Reactotron](https://infinite.red/reactotron), as an open source project, is free to use and always will be. [Infinite Red](https://infinite.red/) offers premium React and [React Native](https://infinite.red/react-native) mobile app design/development services. Email us at [hello@infinite.red](mailto:hello@infinite.red) to get in touch for more details.
+Reactotron is created and maintained by [Infinite Red](https://infinite.red) and 70+ contributors.
+This fork only layers project-specific tooling on top of their work.
