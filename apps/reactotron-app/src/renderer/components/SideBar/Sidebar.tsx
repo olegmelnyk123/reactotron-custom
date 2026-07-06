@@ -13,6 +13,7 @@ import {
   MdNotificationsActive,
   MdToggleOn,
   MdToggleOff,
+  MdLink,
 } from "react-icons/md"
 import { FaMagic } from "react-icons/fa"
 import styled from "styled-components"
@@ -139,6 +140,7 @@ function SideBar({ isOpen, serverStatus }: { isOpen: boolean; serverStatus: Serv
         </DebugToggle>
       </AnalyticsRow>
       <SideBarButton icon={MdNotificationsActive} path="/tools/fcm" text="FCM" />
+      <SideBarButton icon={MdLink} path="/tools/deeplink" text="Deep Link" />
       <SideBarButton icon={FaMagic} path="/customCommands" text="Custom Commands" iconSize={25} />
 
       <Spacer />

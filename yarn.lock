@@ -20935,6 +20935,15 @@ __metadata:
   languageName: node
   linkType: hard
 
+"qrcode.react@npm:^4.2.0":
+  version: 4.2.0
+  resolution: "qrcode.react@npm:4.2.0"
+  peerDependencies:
+    react: ^16.8.0 || ^17.0.0 || ^18.0.0 || ^19.0.0
+  checksum: 10/665036d88b160e6d5de4e24d101bc63bd2b76712802e874bbffe56c6b6e5fe50c63f02c3cba2975b2e2b555c1f1e112cbb42987f8cb3a626ce2d17023cfde6ac
+  languageName: node
+  linkType: hard
+
 "qs@npm:6.11.0":
   version: 6.11.0
   resolution: "qs@npm:6.11.0"
@@ -21636,6 +21645,7 @@ __metadata:
     lodash.debounce: "npm:^4.0.8"
     mime: "npm:^3.0.0"
     prettier: "npm:^3.0.3"
+    qrcode.react: "npm:^4.2.0"
     react: "npm:18.2.0"
     react-dom: "npm:18.2.0"
     react-hotkeys: "npm:^2.0.0"

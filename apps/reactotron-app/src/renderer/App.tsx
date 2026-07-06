@@ -18,6 +18,7 @@ import Network from "./pages/loggers/Network"
 import Mobx from "./pages/loggers/Mobx"
 import Analytics from "./pages/loggers/Analytics"
 import Fcm from "./pages/tools/Fcm"
+import DeepLink from "./pages/tools/DeepLink"
 import Help from "./pages/help"
 
 const AppContainer = styled.div`
@@ -78,6 +79,7 @@ function App() {
 
                 {/* Tools */}
                 <Route path="/tools/fcm" element={<Fcm />} />
+                <Route path="/tools/deeplink" element={<DeepLink />} />
 
                 {/* Help */}
                 <Route path="/help" element={<Help />} />

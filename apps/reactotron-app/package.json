@@ -55,6 +55,7 @@
     "electron-window-state": "^5.0.3",
     "immer": "^10.0.3",
     "lodash.debounce": "^4.0.8",
+    "qrcode.react": "^4.2.0",
     "react": "18.2.0",
     "react-dom": "18.2.0",
     "react-hotkeys": "^2.0.0",
@@ -106,8 +107,8 @@
     "webpack": "^4.47.0"
   },
   "build": {
-    "productName": "reactotron_custom_1.1",
-    "artifactName": "reactotron_custom_1.1-${arch}.${ext}",
+    "productName": "reactotron_custom_1.2",
+    "artifactName": "reactotron_custom_1.2-${arch}.${ext}",
     "appId": "com.reactotron.app",
     "files": [
       "src/dist/",
