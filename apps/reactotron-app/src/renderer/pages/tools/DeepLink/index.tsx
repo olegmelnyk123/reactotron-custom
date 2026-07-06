@@ -201,7 +201,7 @@ function DeepLink() {
 
           <Label>Screen name</Label>
           <Input
-            placeholder="taxSimulator"
+            placeholder="home"
             value={screenName}
             onChange={(e) => onScreenName(e.target.value)}
           />
