@@ -1,0 +1,3 @@
+# Real internal markers (API host, bundle id, screen names) used by the leak
+# scan — kept out of this public repo. Recreate from the user if missing.
+markers.local

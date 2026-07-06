@@ -155,11 +155,37 @@ function DeepLink() {
   }
 
   const resolvedUrl = buildUrl()
-  const canSend = template.trim() !== "" && !resolvedUrl.includes(SCREEN_TOKEN)
+  const tokenUnresolved = resolvedUrl.includes(SCREEN_TOKEN)
+
+  // A deep link must be an absolute URL with a scheme — https://… or a custom
+  // scheme like myapp://…. `new URL` throws on bare input ("12345", "foo/bar"),
+  // which is exactly what we want to reject before it reaches uri-scheme (and
+  // before rendering a QR of garbage).
+  const isValidUrl = (u: string) => {
+    try {
+      return !!new URL(u).protocol
+    } catch {
+      return false
+    }
+  }
+  const urlValid = isValidUrl(resolvedUrl)
+  const canSend = template.trim() !== "" && !tokenUnresolved && urlValid
 
   const open = async (platform: Platform) => {
     if (!template.trim()) {
       setOut("Enter a deep link template first.")
+      setStatus("err")
+      return
+    }
+    if (tokenUnresolved) {
+      setOut(`Screen name is empty — fill it in to replace ${SCREEN_TOKEN}.`)
+      setStatus("err")
+      return
+    }
+    if (!urlValid) {
+      setOut(
+        `"${resolvedUrl}" is not a valid URL. Include a scheme, e.g. https://… or myapp://…`,
+      )
       setStatus("err")
       return
     }
@@ -210,6 +236,11 @@ function DeepLink() {
             <>
               <Label>Resolved URL</Label>
               <Preview>{resolvedUrl}</Preview>
+              {!tokenUnresolved && !urlValid && (
+                <Hint style={{ color: ERR }}>
+                  Not a valid URL — include a scheme, e.g. <b>https://</b> or <b>myapp://</b>.
+                </Hint>
+              )}
             </>
           )}
         </Card>

@@ -38,7 +38,8 @@
     "whiteListedModules": [
       "reactotron-core-ui",
       "react-router-dom",
-      "styled-components"
+      "styled-components",
+      "qrcode.react"
     ],
     "renderer": {
       "webpackConfig": "webpack.config.js",
@@ -107,8 +108,8 @@
     "webpack": "^4.47.0"
   },
   "build": {
-    "productName": "reactotron_custom_1.3",
-    "artifactName": "reactotron_custom_1.3-${arch}.${ext}",
+    "productName": "reactotron_custom_1.4",
+    "artifactName": "reactotron_custom_1.4-${arch}.${ext}",
     "appId": "com.reactotron.app",
     "files": [
       "src/dist/",
