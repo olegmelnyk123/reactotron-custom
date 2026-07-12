@@ -12,7 +12,7 @@
 // launch starts from a clean slate. A genuinely fresh install has no stamp, so
 // it is treated as a reset too (clears nothing, just records the version).
 const STORAGE_VERSION_KEY = "reactotron.storageVersion"
-const STORAGE_VERSION = "1.4"
+const STORAGE_VERSION = "1.5"
 
 export function resetStorageOnVersionChange(): void {
   try {

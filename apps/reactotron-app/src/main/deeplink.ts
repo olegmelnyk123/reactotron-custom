@@ -77,6 +77,16 @@ export const setupDeepLinkIPCCommands = () => {
 
       const flag = platform === "android" ? "--android" : "--ios"
 
+      // npx's shebang is `#!/usr/bin/env node`, which resolves `node` off PATH.
+      // A GUI-launched app has a minimal PATH (/usr/bin:/bin:…) without Node's
+      // dir, so npx would run but die with "env: node: no such file or directory".
+      // Prepend npx's own dir (node lives beside it) plus the known Node install
+      // dirs so the shebang can find node. Also carries adb/xcrun through PATH.
+      const binDir = path.dirname(bin)
+      const childPath = [binDir, ...NPX_FALLBACK_DIRS, process.env.PATH]
+        .filter(Boolean)
+        .join(path.delimiter)
+
       return new Promise((resolve) => {
         execFile(
           bin,
@@ -84,7 +94,7 @@ export const setupDeepLinkIPCCommands = () => {
           // uri-scheme if one was published, instead of reusing the first cached
           // version forever. Needs network; falls back to cache when offline.
           ["--yes", "uri-scheme@latest", "open", url, flag],
-          { shell: process.platform === "win32", timeout: 60000 },
+          { shell: process.platform === "win32", timeout: 60000, env: { ...process.env, PATH: childPath } },
           (err, stdout, stderr) => {
             const output = [stdout?.toString(), stderr?.toString()].filter(Boolean).join("\n").trim()
             if (err) {
