@@ -91,11 +91,15 @@ Edit `apps/reactotron-app/package.json` `"build"` block — set both to the new 
 "artifactName": "reactotron_custom_<ver>-${arch}.${ext}",
 ```
 
-Also bump `STORAGE_VERSION` in `apps/reactotron-app/src/renderer/storageVersion.ts` to `<ver>`.
-localStorage survives upgrades (constant userData dir), so a bad saved value (e.g. a wedging deep
-link input) would keep re-triggering after the fix ships. Bumping this stamps a new storage version
-so the next launch wipes all persisted renderer state and starts clean. Keep it in lockstep with the
-release version.
+Also bump `APP_VERSION` in `apps/reactotron-app/src/renderer/version.ts` to `<ver>`. It is the
+single source of truth and drives two things:
+- **Storage reset** — localStorage survives upgrades (constant userData dir), so a bad saved value
+  (e.g. a wedging deep link input) would keep re-triggering after the fix ships. A bumped version
+  stamps new storage, wiping persisted renderer state on next launch.
+- **Home update check** — compared against the latest GitHub release tag to show the update banner.
+  If this lags the published tag, every user is told an update is available.
+
+Keep all three in lockstep: `productName`, `artifactName`, and `APP_VERSION`.
 
 ### 4. Commit and push
 

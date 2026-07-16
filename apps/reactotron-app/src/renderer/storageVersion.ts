@@ -11,8 +11,11 @@
 // time a persisted value could put the app in a stuck/broken state) so the next
 // launch starts from a clean slate. A genuinely fresh install has no stamp, so
 // it is treated as a reset too (clears nothing, just records the version).
+import { APP_VERSION } from "./version"
+
 const STORAGE_VERSION_KEY = "reactotron.storageVersion"
-const STORAGE_VERSION = "1.5"
+// Tied to the release version so every release starts from clean storage.
+const STORAGE_VERSION = APP_VERSION
 
 export function resetStorageOnVersionChange(): void {
   try {

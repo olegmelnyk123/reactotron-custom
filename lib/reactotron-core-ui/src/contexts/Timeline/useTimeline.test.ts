@@ -33,10 +33,15 @@ describe("contexts/Timline/useTimeline", () => {
       expect(result.current.isReversed).toBeFalsy()
     })
 
-    it("should default to no hidden commands", () => {
+    it("should default to hiding the noisy state buckets", () => {
       const { result } = renderHook(() => useTimline())
 
-      expect(result.current.hiddenCommands).toEqual([])
+      // State snapshots / subscription streams carry the whole store graph and
+      // would flood the timeline, so they start hidden.
+      expect(result.current.hiddenCommands).toEqual([
+        CommandType.StateValuesChange,
+        CommandType.StateValuesResponse,
+      ])
     })
 
     it("should have saved hidden commands", () => {
@@ -123,7 +128,10 @@ describe("contexts/Timline/useTimeline", () => {
     it("should set hidden commands", () => {
       const { result } = renderHook(() => useTimline())
 
-      expect(result.current.hiddenCommands).toEqual([])
+      expect(result.current.hiddenCommands).toEqual([
+        CommandType.StateValuesChange,
+        CommandType.StateValuesResponse,
+      ])
       act(() => {
         result.current.setHiddenCommands([CommandType.ClientIntro])
       })

@@ -12,6 +12,7 @@ import {
 } from "../../util/connectionHelpers"
 import { Connection } from "../../contexts/Standalone/useStandalone"
 import Welcome from "./welcome"
+import UpdateBanner from "./UpdateBanner"
 import AndroidDeviceHelp from "../help/components/AndroidDeviceHelp"
 
 const Container = styled.div`
@@ -86,6 +87,7 @@ function Connections() {
     <Container>
       <Header title="Connections" isDraggable />
       <ContentContainer>
+        <UpdateBanner />
         {connections.length > 0 ? (
           connections.map((connection) => (
             <ConnectionCell key={connection.clientId} connection={connection} />

@@ -81,12 +81,16 @@ function useTimeline() {
   // Load some values
   useEffect(() => {
     const isReversed = localStorage.getItem(StorageKey.ReversedOrder) === "reversed"
-    // Default-hide the "SUBSCRIPTIONS" (state.values.change) bucket on first run;
-    // a saved choice (even an empty array) is respected once present.
+    // Default-hide the noisy state buckets on first run; a saved choice (even an
+    // empty array) is respected once present.
+    // - state.values.change  ("SUBSCRIPTIONS") — streams while a store is expanded.
+    // - state.values.response ("STATE") — the reply to a root snapshot request,
+    //   which the State > Stores tab issues on open/refresh. It carries the whole
+    //   store graph, so leaving it visible floods the timeline with giant dumps.
     const storedHidden = localStorage.getItem(StorageKey.HiddenCommands)
     const hiddenCommands = storedHidden
       ? JSON.parse(storedHidden)
-      : [CommandType.StateValuesChange]
+      : [CommandType.StateValuesChange, CommandType.StateValuesResponse]
 
     dispatch({
       type: isReversed ? TimelineActionType.OrderReverse : TimelineActionType.OrderRegular,

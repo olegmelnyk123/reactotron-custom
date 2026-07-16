@@ -33,6 +33,7 @@ const GROUPS = [
       { value: CommandType.StateActionComplete, text: "Action" },
       { value: CommandType.SagaTaskComplete, text: "Saga" },
       { value: CommandType.StateValuesChange, text: "Subscription Changed" },
+      { value: CommandType.StateValuesResponse, text: "State Snapshot" },
     ],
   },
 ]
