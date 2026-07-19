@@ -68,13 +68,39 @@ export function filterSearch(commands: any[], search: string) {
   )
 }
 
-export function filterHidden(commands: any[], hiddenCommands: CommandTypeKey[]) {
-  if (hiddenCommands.length === 0) return commands
+// This app's custom loggers all arrive as `display` commands distinguished only
+// by an emoji prefix on payload.name, so a single "Custom Display" checkbox would
+// hide every logger at once. These tags let each logger be filtered on its own,
+// using pseudo keys of the form `display:<tag>` alongside real command types.
+export const DISPLAY_FILTER_PREFIX = "display:"
+export const KNOWN_DISPLAY_TAGS = ["🌐", "🗄️", "📈", "🟣"]
 
-  return commands.filter((command) => hiddenCommands.indexOf(command.type) === -1)
+// A hidden entry is either a real CommandType or a `display:<tag>` pseudo key.
+export type HiddenCommandKey = CommandTypeKey | string
+
+function displayTagOf(command: any): string | null {
+  const name: string = command?.payload?.name ?? ""
+  return KNOWN_DISPLAY_TAGS.find((tag) => name.startsWith(tag)) ?? null
 }
 
-function filterCommands(commands: any[], search: string, hiddenCommands: CommandTypeKey[]) {
+export function filterHidden(commands: any[], hiddenCommands: HiddenCommandKey[]) {
+  if (hiddenCommands.length === 0) return commands
+
+  return commands.filter((command) => {
+    if (command.type === CommandType.Display) {
+      const tag = displayTagOf(command)
+      // Tagged displays answer only to their own logger toggle; untagged ones
+      // fall back to the generic "Custom Display" entry.
+      return tag
+        ? hiddenCommands.indexOf(`${DISPLAY_FILTER_PREFIX}${tag}`) === -1
+        : hiddenCommands.indexOf(CommandType.Display) === -1
+    }
+
+    return hiddenCommands.indexOf(command.type) === -1
+  })
+}
+
+function filterCommands(commands: any[], search: string, hiddenCommands: HiddenCommandKey[]) {
   const searchFilteredCommands = filterSearch(commands, search)
   return filterHidden(searchFilteredCommands, hiddenCommands)
 }

@@ -1,6 +1,6 @@
 import React, { FunctionComponent } from "react"
 
-import type { CommandTypeKey } from "reactotron-core-contract"
+import type { HiddenCommandKey } from "../../utils/filterCommands"
 
 import useTimeline from "./useTimeline"
 
@@ -16,8 +16,8 @@ interface Context {
   closeFilter: () => void
   isReversed: boolean
   toggleReverse: () => void
-  hiddenCommands: CommandTypeKey[]
-  setHiddenCommands: (commandTypes: CommandTypeKey[]) => void
+  hiddenCommands: HiddenCommandKey[]
+  setHiddenCommands: (commandTypes: HiddenCommandKey[]) => void
 }
 
 const TimelineContext = React.createContext<Context>({

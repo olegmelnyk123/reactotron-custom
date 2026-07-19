@@ -9,6 +9,13 @@
 // If this breaks again, you search webpack in node_modules for `createHash\(('|")md4('|")\)`,
 // replace it with `createHash("sha256")`, then run patch-package again.
 
+// NOTE on renderer dependencies: they must ship syntax webpack 4 can parse.
+// Packages using class fields / optional chaining (e.g. fireworks-js) fail with
+// "Module parse failed: Unexpected token", and adding a babel transpile rule
+// here does NOT fix it — electron-webpack's own rule excludes node_modules and
+// rules appended to this config are not applied to them. Prefer ES5-compatible
+// packages (e.g. canvas-confetti) until the toolchain moves to webpack 5.
+
 module.exports = function (config) {
   return {
     ...config,

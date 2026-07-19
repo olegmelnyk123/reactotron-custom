@@ -2,6 +2,7 @@ import React, { useState } from "react"
 import { ipcRenderer } from "electron"
 import { QRCodeSVG } from "qrcode.react"
 import { Header } from "reactotron-core-ui"
+import { FaTimes } from "react-icons/fa"
 import styled from "styled-components"
 
 // Accent / status colors kept local (shared theme has no accent), matching FCM.
@@ -14,7 +15,26 @@ const ERR = "#ff5d5d"
 // The {screenName} token is replaced with the Screen name field before sending.
 const SCREEN_TOKEN = "{screenName}"
 
-const STORAGE_KEYS = { template: "deeplink.template", screenName: "deeplink.screenName" }
+const STORAGE_KEYS = {
+  template: "deeplink.template",
+  screenName: "deeplink.screenName",
+  history: "deeplink.history",
+}
+
+// Keep the list short: this is a "fire the last few links again" affordance, not
+// an archive. Oldest entries fall off the end.
+const HISTORY_LIMIT = 10
+
+interface HistoryEntry {
+  screenName: string
+  // The template the link was fired with, so clicking an entry restores both
+  // inputs exactly as they were — not just the screen name against whatever
+  // template happens to be in the box now. Optional: entries saved before this
+  // field existed simply leave the current template alone.
+  template?: string
+  url: string
+  at: number
+}
 
 const load = (key: string, fallback: string) => {
   if (typeof window === "undefined" || !window.localStorage) return fallback
@@ -22,6 +42,27 @@ const load = (key: string, fallback: string) => {
 }
 const save = (key: string, value: string) => {
   if (typeof window !== "undefined" && window.localStorage) window.localStorage.setItem(key, value)
+}
+
+// Tolerates absent/corrupt storage: a bad blob yields an empty list rather than
+// throwing during render.
+const loadHistory = (): HistoryEntry[] => {
+  try {
+    const raw = load(STORAGE_KEYS.history, "")
+    if (!raw) return []
+    const parsed = JSON.parse(raw)
+    return Array.isArray(parsed) ? parsed.filter((e) => e && typeof e.url === "string") : []
+  } catch {
+    return []
+  }
+}
+
+const saveHistory = (entries: HistoryEntry[]) => {
+  try {
+    save(STORAGE_KEYS.history, JSON.stringify(entries))
+  } catch {
+    // history is a convenience; never break the tab over it
+  }
 }
 
 const Page = styled.div`
@@ -105,6 +146,50 @@ const Button = styled.button<{ $color: string; $disabled?: boolean }>`
     transform: translateY(1px);
   }
 `
+const HistoryRow = styled.div`
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 8px 10px;
+  border-radius: 8px;
+  cursor: pointer;
+  color: ${(p) => p.theme.foreground};
+
+  &:hover {
+    background: ${(p) => p.theme.backgroundDarker};
+  }
+
+  &:not(:last-child) {
+    margin-bottom: 2px;
+  }
+`
+const HistoryScreen = styled.div`
+  flex: 0 0 30%;
+  color: ${(p) => p.theme.tag};
+  word-break: break-all;
+`
+const HistoryUrl = styled.div`
+  flex: 1;
+  font-size: 12px;
+  color: ${(p) => p.theme.foregroundDark};
+  word-break: break-all;
+`
+const HistoryRemove = styled.div`
+  display: flex;
+  align-items: center;
+  padding: 2px;
+  color: ${(p) => p.theme.foregroundDark};
+
+  &:hover {
+    color: ${ERR};
+  }
+`
+const ClearHistory = styled.span`
+  cursor: pointer;
+  font-size: 12px;
+  color: ${(p) => p.theme.tag};
+`
+
 // White plate behind the QR so it scans regardless of the app theme.
 const QRPlate = styled.div`
   display: inline-flex;
@@ -135,6 +220,40 @@ function DeepLink() {
   const [out, setOut] = useState("—")
   const [status, setStatus] = useState<Status>(undefined)
   const [busy, setBusy] = useState<Platform | null>(null)
+  const [history, setHistory] = useState<HistoryEntry[]>(loadHistory)
+
+
+  // Newest first, de-duplicated by resolved URL so re-firing the same link moves
+  // it to the top instead of stacking copies.
+  const rememberLink = (entry: HistoryEntry) => {
+    setHistory((prev) => {
+      const next = [entry, ...prev.filter((e) => e.url !== entry.url)].slice(0, HISTORY_LIMIT)
+      saveHistory(next)
+      return next
+    })
+  }
+
+  const removeFromHistory = (url: string) => {
+    setHistory((prev) => {
+      const next = prev.filter((e) => e.url !== url)
+      saveHistory(next)
+      return next
+    })
+  }
+
+  const clearHistory = () => {
+    setHistory([])
+    saveHistory([])
+  }
+
+  // Refill both inputs from a past link so it can be reviewed, edited, or
+  // re-fired. Older entries carry no template, so that field is left as-is.
+  const restoreFromHistory = (entry: HistoryEntry) => {
+    if (entry.template) onTemplate(entry.template)
+    onScreenName(entry.screenName)
+    setOut("—")
+    setStatus(undefined)
+  }
 
   const onTemplate = (v: string) => {
     setTemplate(v)
@@ -192,6 +311,14 @@ function DeepLink() {
     setBusy(platform)
     setOut(`Opening on ${platform}…`)
     setStatus(undefined)
+    // Record on fire rather than on success: a link that failed because no device
+    // was attached is exactly the one you want to retry.
+    rememberLink({
+      screenName: screenName.trim(),
+      template: template.trim(),
+      url: resolvedUrl,
+      at: Date.now(),
+    })
     try {
       const result = await ipcRenderer.invoke("deeplink-open", { url: resolvedUrl, platform })
       setOut(result.output || "(no output)")
@@ -274,6 +401,41 @@ function DeepLink() {
             <QRPlate>
               <QRCodeSVG value={resolvedUrl} size={180} level="M" />
             </QRPlate>
+          </Card>
+        )}
+
+        {history.length > 0 && (
+          <Card>
+            <CardTitle>
+              Recent{" "}
+              <ClearHistory
+                onClick={(e) => {
+                  e.stopPropagation()
+                  clearHistory()
+                }}
+              >
+                — clear
+              </ClearHistory>
+            </CardTitle>
+            {history.map((entry) => (
+              <HistoryRow
+                key={entry.url}
+                onClick={() => restoreFromHistory(entry)}
+                title="Click to fill the inputs with this link"
+              >
+                <HistoryScreen>{entry.screenName || "(no screen name)"}</HistoryScreen>
+                <HistoryUrl>{entry.url}</HistoryUrl>
+                <HistoryRemove
+                  onClick={(e) => {
+                    e.stopPropagation()
+                    removeFromHistory(entry.url)
+                  }}
+                  title="Remove"
+                >
+                  <FaTimes size={14} />
+                </HistoryRemove>
+              </HistoryRow>
+            ))}
           </Card>
         )}
 

@@ -5,9 +5,10 @@ import {
   Header,
   EmptyState,
   ReactotronContext,
+  TimelineContext,
   timelineCommandResolver,
 } from "reactotron-core-ui"
-import { MdSearch, MdDeleteSweep, MdVerticalAlignBottom } from "react-icons/md"
+import { MdSearch, MdDeleteSweep, MdVerticalAlignBottom, MdSwapVert } from "react-icons/md"
 import { FaTimes } from "react-icons/fa"
 import type { IconType } from "react-icons"
 import styled from "styled-components"
@@ -84,6 +85,9 @@ export interface LoggerTabProps {
 function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabProps) {
   const { sendCommand, commands, clearCommands, openDispatchModal } =
     useContext(ReactotronContext)
+  // Share the Timeline's order so every tab reads the same direction and the
+  // Reverse Order toggle applies everywhere, not just the Timeline.
+  const { isReversed, toggleReverse } = useContext(TimelineContext)
   const [search, setSearch] = useState("")
   const [autoScroll, setAutoScroll] = useState(true)
   const listRef = useRef<HTMLDivElement>(null)
@@ -102,14 +106,16 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
           }
         })
       : mine
-    return matched.reverse()
-  }, [commands, filter, search])
+    // `commands` is newest-first. Reversed means newest at the bottom (console
+    // style), so flip it; otherwise leave newest at the top.
+    return isReversed ? matched.slice().reverse() : matched
+  }, [commands, filter, search, isReversed])
 
+  // Follow whichever end is "newest" for the current order.
   useEffect(() => {
-    if (autoScroll && listRef.current) {
-      listRef.current.scrollTop = listRef.current.scrollHeight
-    }
-  }, [rows.length, autoScroll])
+    if (!autoScroll || !listRef.current) return
+    listRef.current.scrollTop = isReversed ? listRef.current.scrollHeight : 0
+  }, [rows.length, autoScroll, isReversed])
 
   return (
     <Container>
@@ -124,6 +130,13 @@ function LoggerTab({ title, emptyText, icon, filter, titleNoWrap }: LoggerTabPro
             ),
             onClick: () => {
               setAutoScroll((prev) => !prev)
+            },
+          },
+          {
+            tip: isReversed ? "Newest last" : "Newest first",
+            icon: MdSwapVert,
+            onClick: () => {
+              toggleReverse()
             },
           },
           {

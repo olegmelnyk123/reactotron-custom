@@ -2,7 +2,7 @@ import React from "react"
 import { ipcRenderer } from "electron"
 import styled from "styled-components"
 import { GoGear as SettingsIcon } from "react-icons/go"
-import { MdCompareArrows as ReverseTunnelIcon } from "react-icons/md"
+import { MdCompareArrows as ReverseTunnelIcon, MdDeleteSweep as ClearStorageIcon } from "react-icons/md"
 import { CgSmartphoneShake as ShakeDeviceIcon } from "react-icons/cg"
 import { IoReloadOutline as ReloadAppIcon } from "react-icons/io5"
 import { EmptyState, Tooltip } from "reactotron-core-ui"
@@ -59,6 +59,11 @@ const HighlightedText = styled.div`
   color: ${(props) => props.theme.tag};
   background-color: ${(props) => props.theme.line};
 `
+const ActionResult = styled.div<{ $ok: boolean }>`
+  margin-top: 8px;
+  font-size: 12px;
+  color: ${(props) => (props.$ok ? "#2ecc71" : "#ff5d5d")};
+`
 const PortSettingsTitle = styled.div`
   font-size: 18px;
   margin: 10px 0;
@@ -96,6 +101,11 @@ const ArgInput = styled.input`
   border: none;
   font-size: 16px;
 `
+// ArgInput is sized for port numbers; a package name needs room to breathe.
+const PackageInput = styled(ArgInput)`
+  width: 100%;
+  max-width: 340px;
+`
 const PortSettingsIconContainer = styled.div`
   color: ${(props) => props.theme.foregroundLight};
 `
@@ -105,6 +115,28 @@ function AndroidDeviceHelp() {
   const [portsVisible, setPortsVisible] = React.useState(false)
   const [reactotronPort, setReactotronPort] = React.useState("9090")
   const [metroPort, setMetroPort] = React.useState("8081")
+  // Persisted so the package doesn't need retyping every session (mirrors the
+  // iOS bundle id field).
+  const [packageName, setPackageName] = React.useState(
+    () => window.localStorage?.getItem("android.packageName") ?? ""
+  )
+  const [actionResult, setActionResult] = React.useState<{ ok: boolean; output: string } | null>(
+    null
+  )
+
+  const onPackageName = (value: string) => {
+    setPackageName(value)
+    window.localStorage?.setItem("android.packageName", value)
+  }
+
+  React.useEffect(() => {
+    const onResult = (_event: any, payload: { ok: boolean; output: string }) =>
+      setActionResult(payload)
+    ipcRenderer.on("android-action-result", onResult)
+    return () => {
+      ipcRenderer.removeListener("android-action-result", onResult)
+    }
+  }, [])
 
   // When the page loads, get the list of devices from ADB to help users debug android issues.
   React.useEffect(() => {
@@ -190,11 +222,26 @@ function AndroidDeviceHelp() {
         {androidDevices.length === 0 ? (
           <EmptyState icon={FaAndroid}>No Android devices connected via USB.</EmptyState>
         ) : (
-          <AndroidDeviceList
-            devices={androidDevices}
-            reactotronPort={reactotronPort}
-            metroPort={metroPort}
-          />
+          <>
+            <PortSettingsContainer>
+              <ArgName>App package name (required for Clear App Storage):</ArgName>
+              <PackageInput
+                type="text"
+                placeholder="com.your.app"
+                value={packageName}
+                onChange={(e) => onPackageName(e.target.value)}
+              />
+              {actionResult && (
+                <ActionResult $ok={actionResult.ok}>{actionResult.output}</ActionResult>
+              )}
+            </PortSettingsContainer>
+            <AndroidDeviceList
+              devices={androidDevices}
+              reactotronPort={reactotronPort}
+              metroPort={metroPort}
+              packageName={packageName}
+            />
+          </>
         )}
       </AndroidDeviceListContainer>
     </Container>
@@ -205,10 +252,12 @@ const AndroidDeviceList = ({
   devices,
   reactotronPort,
   metroPort,
+  packageName,
 }: {
   devices: any[]
   reactotronPort: string
   metroPort: string
+  packageName: string
 }) => {
   return (
     <>
@@ -250,6 +299,21 @@ const AndroidDeviceList = ({
               </ItemIconContainer>
               Shake
               <Tooltip id="shake-device" multiline />
+            </ItemContainer>
+            <ItemContainer
+              style={{ opacity: packageName.trim() ? 1 : 0.5 }}
+              onClick={() =>
+                packageName.trim() &&
+                ipcRenderer.send("clear-app-storage-android", device.id, packageName.trim())
+              }
+              data-tip="Runs adb shell pm clear to erase the app's data<br />(AsyncStorage, databases, caches, login state) and force-stop it.<br />Asks for confirmation first."
+              data-for="clear-app-storage"
+            >
+              <ItemIconContainer>
+                <ClearStorageIcon size={40} />
+              </ItemIconContainer>
+              Clear App Storage
+              <Tooltip id="clear-app-storage" multiline />
             </ItemContainer>
           </AndroidDeviceButtonsContainer>
         </div>

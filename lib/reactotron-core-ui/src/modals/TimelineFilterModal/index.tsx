@@ -3,11 +3,16 @@ import styled from "styled-components"
 
 import Modal from "../../components/Modal"
 import Checkbox from "../../components/Checkbox"
-import type { CommandTypeKey } from "reactotron-core-contract"
 import { CommandType } from "reactotron-core-contract"
+import { DISPLAY_FILTER_PREFIX } from "../../utils/filterCommands"
+import type { HiddenCommandKey } from "../../utils/filterCommands"
 
 const GROUPS = [
   {
+    // "Image" (Reactotron.image()) is unused today but kept: unlike Redux Action
+    // / redux-saga Saga, which a MobX app can never emit, image logging is
+    // something this app could plausibly turn on (e.g. debugging document or
+    // photo capture), and it stays filterable if it does.
     name: "Informational",
     items: [
       { value: CommandType.Log, text: "Log" },
@@ -24,14 +29,28 @@ const GROUPS = [
     ],
   },
   {
+    // The app's custom loggers all arrive as `display` commands tagged by an
+    // emoji prefix, so each gets its own toggle here. "Custom Display" above
+    // covers any display that isn't one of these.
+    name: "Loggers",
+    items: [
+      { value: `${DISPLAY_FILTER_PREFIX}🌐`, text: "Network" },
+      { value: `${DISPLAY_FILTER_PREFIX}🗄️`, text: "MobX Actions" },
+      { value: `${DISPLAY_FILTER_PREFIX}📈`, text: "Analytics" },
+      { value: `${DISPLAY_FILTER_PREFIX}🟣`, text: "Solitics" },
+    ],
+  },
+  {
     name: "Async Storage",
     items: [{ value: CommandType.AsyncStorageMutation, text: "Mutations" }],
   },
   {
-    name: "State & Sagas",
+    // Redux "Action" (state.action.complete) and redux-saga "Saga"
+    // (saga.task.complete) are intentionally omitted: this fork targets a MobX
+    // app, which never emits them, so they were checkboxes over a permanently
+    // empty stream. MobX actions surface in the dedicated MobX Actions tab.
+    name: "State",
     items: [
-      { value: CommandType.StateActionComplete, text: "Action" },
-      { value: CommandType.SagaTaskComplete, text: "Saga" },
       { value: CommandType.StateValuesChange, text: "Subscription Changed" },
       { value: CommandType.StateValuesResponse, text: "State Snapshot" },
     ],
@@ -57,8 +76,8 @@ const GroupName = styled.div`
 interface Props {
   isOpen: boolean
   onClose: () => void
-  hiddenCommands: CommandTypeKey[]
-  setHiddenCommands: (hiddenCommands: CommandTypeKey[]) => void
+  hiddenCommands: HiddenCommandKey[]
+  setHiddenCommands: (hiddenCommands: HiddenCommandKey[]) => void
   // Warnings are a Log sub-type (level === "warn"), not a distinct CommandType,
   // so they get their own flag rather than living in hiddenCommands.
   hideWarnings: boolean
@@ -87,7 +106,7 @@ const TimelineFilterModal: FunctionComponent<Props> = ({
     )
   }
 
-  const buildCheckboxToggle = (value: CommandTypeKey) => {
+  const buildCheckboxToggle = (value: HiddenCommandKey) => {
     const isSelected = hiddenCommands.indexOf(value) === -1
 
     return () => {

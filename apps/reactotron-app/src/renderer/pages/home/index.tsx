@@ -11,9 +11,9 @@ import {
   getConnectionName,
 } from "../../util/connectionHelpers"
 import { Connection } from "../../contexts/Standalone/useStandalone"
-import Welcome from "./welcome"
 import UpdateBanner from "./UpdateBanner"
 import AndroidDeviceHelp from "../help/components/AndroidDeviceHelp"
+import IosDeviceHelp from "../help/components/IosDeviceHelp"
 
 const Container = styled.div`
   display: flex;
@@ -88,14 +88,14 @@ function Connections() {
       <Header title="Connections" isDraggable />
       <ContentContainer>
         <UpdateBanner />
-        {connections.length > 0 ? (
-          connections.map((connection) => (
-            <ConnectionCell key={connection.clientId} connection={connection} />
-          ))
-        ) : (
-          <Welcome />
-        )}
+        {/* No "Welcome / connect a device / docs" splash when nothing is
+            connected — the device sections below are the useful thing to see in
+            that space, and they're what you need to get connected anyway. */}
+        {connections.map((connection) => (
+          <ConnectionCell key={connection.clientId} connection={connection} />
+        ))}
         <AndroidDeviceHelp />
+        <IosDeviceHelp />
       </ContentContainer>
     </Container>
   )

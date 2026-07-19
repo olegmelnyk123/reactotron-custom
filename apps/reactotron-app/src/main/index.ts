@@ -9,6 +9,7 @@ import createMenu from "./menu"
 import { setupAndroidDeviceIPCCommands } from "./utils"
 import { setupFcmIPCCommands } from "./fcm"
 import { setupDeepLinkIPCCommands } from "./deeplink"
+import { setupIosDeviceIPCCommands } from "./ios"
 
 const isDevelopment = process.env.NODE_ENV !== "production"
 
@@ -112,4 +113,7 @@ app.on("ready", () => {
 
   // Sets up the "deeplink-open" IPC handler powering the Deep Link tab.
   setupDeepLinkIPCCommands()
+
+  // Sets up the simctl IPC handlers powering the iOS simulator buttons on Home.
+  setupIosDeviceIPCCommands(mainWindow)
 })

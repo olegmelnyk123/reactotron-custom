@@ -14,7 +14,8 @@ describe("contexts/Timline/useTimeline", () => {
     it("should default to regular order", () => {
       const { result } = renderHook(() => useTimline())
 
-      expect(result.current.isReversed).toBeFalsy()
+      // Newest entry at the bottom by default, like a console.
+      expect(result.current.isReversed).toBeTruthy()
     })
 
     it("should load if user had the timeline reversed", () => {
@@ -112,17 +113,18 @@ describe("contexts/Timline/useTimeline", () => {
     it("should toggle reverse", () => {
       const { result } = renderHook(() => useTimline())
 
-      expect(result.current.isReversed).toBeFalsy()
-      act(() => {
-        result.current.toggleReverse()
-      })
-      expect(localStorage.getItem(StorageKey.ReversedOrder)).toEqual("reversed")
+      // Starts reversed (newest last), so the first toggle flips to regular.
       expect(result.current.isReversed).toBeTruthy()
       act(() => {
         result.current.toggleReverse()
       })
       expect(localStorage.getItem(StorageKey.ReversedOrder)).toEqual("regular")
       expect(result.current.isReversed).toBeFalsy()
+      act(() => {
+        result.current.toggleReverse()
+      })
+      expect(localStorage.getItem(StorageKey.ReversedOrder)).toEqual("reversed")
+      expect(result.current.isReversed).toBeTruthy()
     })
 
     it("should set hidden commands", () => {

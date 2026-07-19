@@ -1,5 +1,60 @@
 import childProcess from "child_process"
+import fs from "fs"
+import os from "os"
+import path from "path"
 import { type BrowserWindow, dialog, ipcMain } from "electron"
+
+// A GUI-launched macOS app inherits only /usr/bin:/bin:/usr/sbin:/sbin, which
+// never contains the Android SDK. A bare spawn("adb") therefore fails with
+// ENOENT in the packaged app — and because the device-list handler only reads
+// stdout, that surfaces as "No Android devices connected via USB" even with a
+// phone plugged in. Resolve adb to an absolute path instead.
+const ADB_NAME = process.platform === "win32" ? "adb.exe" : "adb"
+
+function adbSearchDirs(): string[] {
+  const home = os.homedir()
+  const sdkRoots = [
+    process.env.ANDROID_HOME,
+    process.env.ANDROID_SDK_ROOT,
+    path.join(home, "Library", "Android", "sdk"), // macOS default
+    path.join(home, "Android", "Sdk"), // Linux default
+    path.join(process.env.LOCALAPPDATA || "", "Android", "Sdk"), // Windows default
+  ].filter(Boolean) as string[]
+
+  return [
+    ...(process.env.PATH || "").split(path.delimiter).filter(Boolean),
+    ...sdkRoots.map((root) => path.join(root, "platform-tools")),
+    "/opt/homebrew/bin",
+    "/usr/local/bin",
+  ]
+}
+
+let cachedAdb: string | null = null
+
+// Absolute path to adb, or the bare name as a last resort so behaviour matches
+// the previous implementation rather than hard-failing. Only a hit is cached, so
+// installing the SDK later works without restarting the app.
+function resolveAdb(): string {
+  if (cachedAdb) return cachedAdb
+  for (const dir of adbSearchDirs()) {
+    const candidate = path.join(dir, ADB_NAME)
+    try {
+      fs.accessSync(candidate, fs.constants.X_OK)
+      cachedAdb = candidate
+      return candidate
+    } catch {
+      // keep looking
+    }
+  }
+  return ADB_NAME
+}
+
+// Every adb invocation goes through here so they all share the resolved binary.
+// `shell: false` is safe now that the path is absolute, and it avoids the shell
+// mangling arguments such as the quoted "RR" reload keystrokes.
+function spawnAdb(args: string[]) {
+  return childProcess.spawn(resolveAdb(), args)
+}
 
 // This function sets up numerous IPC commands for communicating with android devices.
 // It also watches for android devices being plugged in and unplugged.
@@ -8,9 +63,7 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
   // Allows the main renderer to communicate with the main process and get a list of connected android devices.
   ipcMain.on("get-device-list", () => {
     console.log("Getting Android device list")
-    const devicesProcess = childProcess.spawn("adb", ["devices"], {
-      shell: true,
-    })
+    const devicesProcess = spawnAdb(["devices"])
     devicesProcess.stdout.setEncoding("utf8")
     devicesProcess.stdout.on("data", (data) => {
       data = data.toString()
@@ -24,26 +77,14 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
     console.log("Reverse Tunneling Android device", deviceId, reactotronPort, metroPort)
 
     // First do the reverse tunnel for reactotron:
-    const reactotronReverseProcess = childProcess.spawn(
-      "adb",
-      ["-s", deviceId, "reverse", `tcp:${reactotronPort}`, `tcp:${reactotronPort}`],
-      {
-        shell: true,
-      }
-    )
+    const reactotronReverseProcess = spawnAdb(["-s", deviceId, "reverse", `tcp:${reactotronPort}`, `tcp:${reactotronPort}`])
     reactotronReverseProcess.stdout.setEncoding("utf8")
     reactotronReverseProcess.stdout.on("data", () => {
       console.log(`Reverse Tunneling To Reactotron Port ${reactotronPort} Complete.`)
     })
 
     // Now do the reverse tunnel for react native:
-    const metroReverseProcess = childProcess.spawn(
-      "adb",
-      ["-s", deviceId, "reverse", `tcp:${metroPort}`, `tcp:${metroPort}`],
-      {
-        shell: true,
-      }
-    )
+    const metroReverseProcess = spawnAdb(["-s", deviceId, "reverse", `tcp:${metroPort}`, `tcp:${metroPort}`])
     metroReverseProcess.stdout.setEncoding("utf8")
     metroReverseProcess.stdout.on("data", () => {
       console.log(`Reverse Tunneling To Metro Port ${metroPort} Complete.`)
@@ -53,13 +94,7 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
   // Reloads the app on the android device
   ipcMain.on("reload-app", (_event, arg) => {
     console.log("Reloading App on device", arg)
-    const reloadAppProcess = childProcess.spawn(
-      "adb",
-      ["-s", arg, "shell", "input", "text", '"RR"'],
-      {
-        shell: true,
-      }
-    )
+    const reloadAppProcess = spawnAdb(["-s", arg, "shell", "input", "text", "RR"])
     reloadAppProcess.stdout.setEncoding("utf8")
     reloadAppProcess.stdout.on("data", (data) => {
       data = data.toString()
@@ -70,13 +105,7 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
   // Reloads the app on the android device
   ipcMain.on("shake-device", (_event, arg) => {
     console.log("Showing react-native debug menu", arg)
-    const shakeDeviceProcess = childProcess.spawn(
-      "adb",
-      ["-s", arg, "shell", "input", "keyevent", "82"],
-      {
-        shell: true,
-      }
-    )
+    const shakeDeviceProcess = spawnAdb(["-s", arg, "shell", "input", "keyevent", "82"])
     shakeDeviceProcess.stdout.setEncoding("utf8")
     shakeDeviceProcess.stdout.on("data", (data) => {
       data = data.toString()
@@ -84,10 +113,50 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
     })
   })
 
-  // Now we need to start watching for android devices being plugged and unplugged
-  const trackDevicesProcess = childProcess.spawn("adb", ["track-devices"], {
-    shell: true,
+  // Wipes the app's data on the device (`pm clear`), which also force-stops it.
+  // Destructive, so it asks first — it sits next to Reload/Shake and a mis-click
+  // would otherwise silently erase a logged-in session.
+  ipcMain.on("clear-app-storage-android", async (_event, deviceId: string, pkg: string) => {
+    if (!deviceId || !pkg) return
+
+    const { response } = await dialog.showMessageBox(mainWindow, {
+      type: "warning",
+      buttons: ["Cancel", "Erase data"],
+      defaultId: 0,
+      cancelId: 0,
+      title: "Clear app storage",
+      message: `Erase all data for ${pkg}?`,
+      detail:
+        "Runs `adb shell pm clear` on this device. It permanently deletes the app's " +
+        "data (AsyncStorage, databases, caches, login state) and force-stops the app.",
+    })
+    if (response !== 1) return
+
+    const clearProcess = spawnAdb(["-s", deviceId, "shell", "pm", "clear", pkg])
+    let output = ""
+    clearProcess.stdout.setEncoding("utf8")
+    clearProcess.stdout.on("data", (data) => {
+      output += data.toString()
+    })
+    clearProcess.stderr.setEncoding("utf8")
+    clearProcess.stderr.on("data", (data) => {
+      output += data.toString()
+    })
+    clearProcess.on("close", () => {
+      // pm clear prints "Success" on success; anything else means the package
+      // isn't installed on this device or adb refused.
+      const ok = /success/i.test(output)
+      mainWindow.webContents.send("android-action-result", {
+        ok,
+        output: ok
+          ? `Cleared data for ${pkg}.`
+          : `Could not clear ${pkg}: ${output.trim() || "unknown error"}. Is it installed on this device?`,
+      })
+    })
   })
+
+  // Now we need to start watching for android devices being plugged and unplugged
+  const trackDevicesProcess = spawnAdb(["track-devices"])
   trackDevicesProcess.on("error", (error) => {
     dialog.showMessageBox({
       title: "Android communication problem",

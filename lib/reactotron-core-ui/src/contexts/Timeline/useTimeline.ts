@@ -1,7 +1,7 @@
 import { useReducer, useEffect } from "react"
 
 import { CommandType } from "reactotron-core-contract"
-import type { CommandTypeKey } from "reactotron-core-contract"
+import type { HiddenCommandKey } from "../../utils/filterCommands"
 
 export enum StorageKey {
   ReversedOrder = "ReactotronTimelineReversedOrder",
@@ -13,7 +13,7 @@ interface TimelineState {
   search: string
   isFilterOpen: boolean
   isReversed: boolean
-  hiddenCommands: CommandTypeKey[]
+  hiddenCommands: HiddenCommandKey[]
 }
 
 enum TimelineActionType {
@@ -43,7 +43,7 @@ type Action =
     }
   | {
       type: TimelineActionType.HiddenCommandsSet
-      payload: CommandTypeKey[]
+      payload: HiddenCommandKey[]
     }
 
 function timelineReducer(state: TimelineState, action: Action) {
@@ -80,7 +80,11 @@ function useTimeline() {
 
   // Load some values
   useEffect(() => {
-    const isReversed = localStorage.getItem(StorageKey.ReversedOrder) === "reversed"
+    // Default to "reversed" (newest entry at the bottom), matching React Native
+    // dev tools / a console: new lines append below and auto-scroll follows down.
+    // An explicit saved choice still wins.
+    const storedOrder = localStorage.getItem(StorageKey.ReversedOrder)
+    const isReversed = storedOrder ? storedOrder === "reversed" : true
     // Default-hide the noisy state buckets on first run; a saved choice (even an
     // empty array) is respected once present.
     // - state.values.change  ("SUBSCRIPTIONS") — streams while a store is expanded.
@@ -150,7 +154,7 @@ function useTimeline() {
     })
   }
 
-  const setHiddenCommands = (hiddenCommands: CommandTypeKey[]) => {
+  const setHiddenCommands = (hiddenCommands: HiddenCommandKey[]) => {
     localStorage.setItem(StorageKey.HiddenCommands, JSON.stringify(hiddenCommands))
 
     dispatch({

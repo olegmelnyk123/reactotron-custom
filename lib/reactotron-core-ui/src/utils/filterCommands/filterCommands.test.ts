@@ -221,6 +221,43 @@ describe("utils/filterCommands", () => {
 
       expect(result).toEqual(TEST_COMMANDS.filter((tc) => tc.type !== CommandType.ClientIntro))
     })
+
+    describe("per-logger display filtering", () => {
+      // The app's loggers all arrive as `display` commands separated only by an
+      // emoji prefix, so each must be hideable without touching the others.
+      const NETWORK = { type: CommandType.Display, payload: { name: "🌐 GET /users" } }
+      const MOBX = { type: CommandType.Display, payload: { name: "🗄️ SessionStore" } }
+      const ANALYTICS = { type: CommandType.Display, payload: { name: "📈 screen_view" } }
+      const SOLITICS = { type: CommandType.Display, payload: { name: "🟣 Solitics EVENT" } }
+      const UNTAGGED = { type: CommandType.Display, payload: { name: "🛠️ analytics_debug" } }
+      const DISPLAYS = [NETWORK, MOBX, ANALYTICS, SOLITICS, UNTAGGED]
+
+      it("hides one logger without affecting the others", () => {
+        expect(filterHidden(DISPLAYS, ["display:📈"])).toEqual([
+          NETWORK,
+          MOBX,
+          SOLITICS,
+          UNTAGGED,
+        ])
+      })
+
+      it("hides several loggers at once", () => {
+        expect(filterHidden(DISPLAYS, ["display:🌐", "display:🟣"])).toEqual([
+          MOBX,
+          ANALYTICS,
+          UNTAGGED,
+        ])
+      })
+
+      it("uses Custom Display only for untagged displays", () => {
+        expect(filterHidden(DISPLAYS, [CommandType.Display])).toEqual([
+          NETWORK,
+          MOBX,
+          ANALYTICS,
+          SOLITICS,
+        ])
+      })
+    })
   })
 
   describe("filterCommands", () => {
