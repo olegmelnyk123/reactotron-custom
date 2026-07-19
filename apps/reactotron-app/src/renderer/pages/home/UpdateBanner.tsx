@@ -1,37 +1,42 @@
 import React, { useEffect, useState } from "react"
 import { shell } from "electron"
-import styled from "styled-components"
-import confetti from "canvas-confetti"
+import styled, { css, keyframes } from "styled-components"
 import { MdSystemUpdateAlt, MdOpenInNew, MdCheckCircle, MdSync, MdErrorOutline } from "react-icons/md"
 
 import { APP_VERSION, RELEASES_URL, LATEST_RELEASE_API } from "../../version"
 
 const ACCENT = "#4f8cff"
 
-// How long the celebration runs before it stops burning CPU. A debugger that
-// animates forever in the background is worse than no confetti at all.
-const CELEBRATION_DURATION_MS = 4000
+// Slides the gradient across twice its own width so the loop is seamless.
+const runGradient = keyframes`
+  from { background-position: 0% 50%; }
+  to { background-position: 200% 50%; }
+`
 
-// Fires bursts from both lower corners until the duration elapses. canvas-confetti
-// manages its own fixed, pointer-events:none canvas, so the app stays usable and
-// nothing needs to be rendered into the tree. Returns a cancel function.
-function celebrate(): () => void {
-  const end = Date.now() + CELEBRATION_DURATION_MS
-  let frame = 0
+// The "border" is a gradient-filled frame with the banner sitting inside it,
+// inset by 1px — CSS can't animate a border colour through a gradient directly.
+// Only an available update animates; otherwise it's a plain static line.
+const BannerFrame = styled.div<{ $actionable: boolean }>`
+  margin-bottom: 16px;
+  padding: 1px;
+  border-radius: 10px;
+  background: ${(p) =>
+    p.$actionable
+      ? `linear-gradient(90deg, ${ACCENT}, #7ee787, #f778ba, ${ACCENT}, #7ee787, #f778ba)`
+      : p.theme.chromeLine};
+  background-size: 200% 100%;
 
-  const tick = () => {
-    if (Date.now() > end) return
-    confetti({ particleCount: 4, angle: 60, spread: 60, origin: { x: 0, y: 0.9 }, startVelocity: 45 })
-    confetti({ particleCount: 4, angle: 120, spread: 60, origin: { x: 1, y: 0.9 }, startVelocity: 45 })
-    frame = requestAnimationFrame(tick)
+  ${(p) =>
+    p.$actionable &&
+    css`
+      animation: ${runGradient} 4s linear infinite;
+    `}
+
+  /* Respect users who ask the OS for less motion. */
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
   }
-  tick()
-
-  return () => {
-    cancelAnimationFrame(frame)
-    confetti.reset()
-  }
-}
+`
 
 // The banner is always rendered so the current version is visible at a glance;
 // it only becomes interactive when there is actually something to download.
@@ -40,10 +45,9 @@ const Banner = styled.div<{ $actionable: boolean }>`
   align-items: center;
   gap: 10px;
   padding: 12px 16px;
-  margin-bottom: 16px;
-  border-radius: 10px;
+  /* 1px less than the frame so the gradient reads as an even hairline border. */
+  border-radius: 9px;
   background: ${(p) => p.theme.backgroundLighter};
-  border: 1px solid ${(p) => (p.$actionable ? ACCENT : p.theme.chromeLine)};
   color: ${(p) => (p.$actionable ? p.theme.foreground : p.theme.foregroundDark)};
   cursor: ${(p) => (p.$actionable ? "pointer" : "default")};
   opacity: ${(p) => (p.$actionable ? 1 : 0.75)};
@@ -126,12 +130,6 @@ function UpdateBanner() {
 
   const actionable = status === "outdated"
 
-  // Celebrate a new release once, and stop immediately if the user navigates away.
-  useEffect(() => {
-    if (status !== "outdated") return undefined
-    return celebrate()
-  }, [status])
-
   const { Icon, title, sub } = {
     checking: {
       Icon: MdSync,
@@ -156,23 +154,25 @@ function UpdateBanner() {
   }[status]
 
   return (
-    <Banner
-      $actionable={actionable}
-      onClick={actionable ? () => shell.openExternal(url) : undefined}
-    >
-      <IconWrap $actionable={actionable}>
-        <Icon size={24} />
-      </IconWrap>
-      <Text>
-        {title}
-        <Sub>{sub}</Sub>
-      </Text>
-      {actionable && (
-        <IconWrap $actionable>
-          <MdOpenInNew size={18} />
+    <BannerFrame $actionable={actionable}>
+      <Banner
+        $actionable={actionable}
+        onClick={actionable ? () => shell.openExternal(url) : undefined}
+      >
+        <IconWrap $actionable={actionable}>
+          <Icon size={24} />
         </IconWrap>
-      )}
-    </Banner>
+        <Text>
+          {title}
+          <Sub>{sub}</Sub>
+        </Text>
+        {actionable && (
+          <IconWrap $actionable>
+            <MdOpenInNew size={18} />
+          </IconWrap>
+        )}
+      </Banner>
+    </BannerFrame>
   )
 }
 
