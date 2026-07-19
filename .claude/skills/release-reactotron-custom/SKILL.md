@@ -35,10 +35,13 @@ releases. The workflow is short but has sharp edges that have burned this releas
 1. **`gh` defaults to the UPSTREAM repo.** In this clone `gh` resolves to `infinitered/reactotron`
    (no write access) and fails with a misleading "workflow scope may be required". ALWAYS pass
    `--repo olegmelnyk123/reactotron-custom` to every `gh release` command.
-2. **`gh release create` can tag a stale lineage.** A plain `gh release create vX` has tagged a
-   pre-scrub commit that still contained scrubbed-out internal URLs — leaking them publicly via the
-   tag even though `master` was clean. ALWAYS pass `--target <clean-master-sha>` so the tag sits on
-   the exact commit you just pushed, then verify the pushed tag's sha equals master's.
+2. **`gh release create` tags the wrong commit — `--target` does NOT reliably fix it.** A plain
+   `gh release create vX` once tagged a pre-scrub commit still containing scrubbed internal URLs,
+   leaking them publicly even though `master` was clean. Passing `--target <sha>` is *not* enough
+   either: on v1.8 the release's `target_commitish` reported the right sha while the actual tag ref
+   pointed at the previous commit, so the tagged source did not contain the released feature.
+   **Create and push the tag yourself, verify it equals master, then publish against that existing
+   tag** (step 6). gh cannot re-resolve a tag that already exists.
 3. **Working directory drifts between Bash calls.** `cd` inside one command does not reliably carry
    to the next, and a drifted cwd makes `gh` hit the wrong repo or "no matches" on the DMG path.
    Use absolute paths (or re-`cd` to the repo root at the start of each command).
@@ -159,12 +162,23 @@ build, not an error. Confirm the artifact:
 
 ### 6. Publish the GitHub release
 
-Pin the tag to the clean commit and target the fork explicitly. Write notes to a temp file (avoids
-shell-quoting issues):
+Create the tag yourself and confirm it matches master **before** publishing — do not rely on
+`--target` (see gotcha 2). Then attach the release to that existing tag:
 
 ```bash
 cd "$(git rev-parse --show-toplevel)"
-CLEAN=$(git rev-parse master)
+git tag v<ver> master
+git push origin refs/tags/v<ver>
+
+# Gate: refuse to publish unless the pushed tag is exactly the commit you validated.
+TAG=$(git ls-remote --tags origin refs/tags/v<ver> | awk '{print $1}')
+MASTER=$(git rev-parse master)
+[ "$TAG" = "$MASTER" ] || { echo "tag $TAG != master $MASTER — fix before publishing"; exit 1; }
+```
+
+Write notes to a temp file (avoids shell-quoting issues):
+
+```bash
 cat > /tmp/rel-notes-<ver>.md <<'EOF'
 Custom Reactotron desktop build (Apple Silicon / arm64).
 
@@ -180,7 +194,6 @@ EOF
 gh release create v<ver> \
   apps/reactotron-app/release/reactotron_custom_<ver>-arm64.dmg \
   --repo olegmelnyk123/reactotron-custom \
-  --target "$CLEAN" \
   --title "reactotron_custom v<ver>" \
   --notes-file /tmp/rel-notes-<ver>.md
 ```
