@@ -34,7 +34,9 @@ let cachedAdb: string | null = null
 // Absolute path to adb, or the bare name as a last resort so behaviour matches
 // the previous implementation rather than hard-failing. Only a hit is cached, so
 // installing the SDK later works without restarting the app.
-function resolveAdb(): string {
+// Exported so the Deep Link handler resolves adb the same way as the device
+// buttons instead of relying on uri-scheme's bare `adb` lookup.
+export function resolveAdb(): string {
   if (cachedAdb) return cachedAdb
   for (const dir of adbSearchDirs()) {
     const candidate = path.join(dir, ADB_NAME)
@@ -52,7 +54,7 @@ function resolveAdb(): string {
 // Every adb invocation goes through here so they all share the resolved binary.
 // `shell: false` is safe now that the path is absolute, and it avoids the shell
 // mangling arguments such as the quoted "RR" reload keystrokes.
-function spawnAdb(args: string[]) {
+export function spawnAdb(args: string[]) {
   return childProcess.spawn(resolveAdb(), args)
 }
 

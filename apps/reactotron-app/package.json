@@ -108,8 +108,8 @@
     "webpack": "^4.47.0"
   },
   "build": {
-    "productName": "reactotron_custom_1.8",
-    "artifactName": "reactotron_custom_1.8-${arch}.${ext}",
+    "productName": "reactotron_custom_1.9",
+    "artifactName": "reactotron_custom_1.9-${arch}.${ext}",
     "appId": "com.reactotron.app",
     "files": [
       "src/dist/",

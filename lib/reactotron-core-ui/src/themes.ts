@@ -33,35 +33,39 @@ const colorSchemes = ["dark", "light"] as const
 type ColorScheme = (typeof colorSchemes)[number]
 
 const themes: Record<ColorScheme, ReactotronTheme> = {
+  // Dark theme aligned with Google's Material dark system: a #202124 surface with
+  // layered elevation greys, Google-grey text at Material emphasis levels, and the
+  // Google accent set (blue/green/red/yellow/purple/cyan) for syntax so keys and
+  // values stay legible on the dark surface.
   dark: {
     fontFamily:
       '"Fira Code", "SF Mono", "Consolas", "Segoe UI", "Roboto", "-apple-system", "Helvetica Neue", sans-serif',
-    background: "#1e1e1e",
-    backgroundDarker: "hsl(0, 0%, 10.6%)",
-    backgroundHighlight: "#464b50",
-    backgroundLight: "#ffffff",
-    backgroundLighter: "#323537",
-    backgroundSubtleDark: "hsl(0, 0%, 8.2%)",
-    backgroundSubtleLight: "hsl(0, 0%, 12.4%)",
-    bold: "#f9ee98",
-    chrome: "hsl(0, 0%, 12.9%)",
-    chromeLine: "hsl(0, 0%, 14.7%)",
-    constant: "#cda869",
-    foreground: "#a7a7a7",
-    foregroundDark: "#838184",
-    foregroundLight: "#c3c3c3",
-    glow: "hsla(0, 0%, 9.4%, 0.8)",
-    heading: "#7587a6",
-    highlight: "hsl(290, 3.2%, 47.4%)",
-    keyword: "#9b859d",
-    line: "hsl(204, 4.8%, 18.5%)",
-    modalOverlay: "hsla(0, 0%, 7.1%, 0.95)",
-    string: "#8f9d6a",
-    subtleLine: "hsl(204, 4.8%, 16.5%)",
-    support: "#afc4db",
-    tag: "#cf6a4c",
-    tagComplement: "hsl(13.699999999999989, 57.7%, 91.6%)",
-    warning: "#9b703f",
+    background: "#202124", // Google dark surface
+    backgroundDarker: "#17181a", // inputs / recessed panels
+    backgroundHighlight: "#35363a", // hover / selection
+    backgroundLight: "#e8eaed", // bright chip surface (dark text sits on this)
+    backgroundLighter: "#292a2d", // elevated cards
+    backgroundSubtleDark: "#1b1c1e",
+    backgroundSubtleLight: "#26272a",
+    bold: "#f1f3f4", // emphasized text → brightest neutral
+    chrome: "#292a2d",
+    chromeLine: "#3c4043", // Google grey 800 divider
+    constant: "#fdd663", // numbers → Google yellow
+    foreground: "#e8eaed", // primary text → Google grey 200
+    foregroundDark: "#9aa0a6", // secondary text → Google grey 500
+    foregroundLight: "#f1f3f4",
+    glow: "hsla(0, 0%, 0%, 0.5)",
+    heading: "#8ab4f8", // keys / headings → Google blue
+    highlight: "#80868b", // muted labels / copy chip → Google grey 600
+    keyword: "#c58af9", // booleans / keywords → Google purple
+    line: "#3c4043",
+    modalOverlay: "hsla(0, 0%, 5%, 0.9)",
+    string: "#81c995", // strings → Google green
+    subtleLine: "#303134",
+    support: "#78d9ec", // cyan accent
+    tag: "#f28b82", // null / undefined / tags → Google red
+    tagComplement: "hsl(3, 55%, 24%)",
+    warning: "#f9ab00", // amber
   },
   light: {
     fontFamily:

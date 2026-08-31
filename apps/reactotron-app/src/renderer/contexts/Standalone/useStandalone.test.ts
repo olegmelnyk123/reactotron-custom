@@ -272,6 +272,106 @@ describe("contexts/Standalone/useStandalone", () => {
     })
   })
 
+  describe("Stale connection cleanup", () => {
+    const MINUTE = 60 * 1000
+
+    it("removes a disconnected connection once it is inactive past the max age", () => {
+      const { result } = renderHook(() => useStandalone())
+
+      act(() => {
+        result.current.connectionEstablished({ clientId: "1234", id: 0, platform: "ios" })
+      })
+      act(() => {
+        result.current.connectionDisconnected({ clientId: "1234", id: 0, platform: "ios" })
+      })
+
+      expect(result.current.connections.length).toEqual(1)
+
+      act(() => {
+        result.current.removeStaleConnections(Date.now() + 6 * MINUTE, 5 * MINUTE)
+      })
+
+      expect(result.current.connections.length).toEqual(0)
+    })
+
+    it("keeps a disconnected connection that is still within the max age", () => {
+      const { result } = renderHook(() => useStandalone())
+
+      act(() => {
+        result.current.connectionEstablished({ clientId: "1234", id: 0, platform: "ios" })
+      })
+      act(() => {
+        result.current.connectionDisconnected({ clientId: "1234", id: 0, platform: "ios" })
+      })
+
+      act(() => {
+        result.current.removeStaleConnections(Date.now() + 1 * MINUTE, 5 * MINUTE)
+      })
+
+      expect(result.current.connections.length).toEqual(1)
+      expect(result.current.connections[0].connected).toBeFalsy()
+    })
+
+    it("never removes a connected connection, however old", () => {
+      const { result } = renderHook(() => useStandalone())
+
+      act(() => {
+        result.current.connectionEstablished({ clientId: "1234", id: 0, platform: "ios" })
+      })
+
+      act(() => {
+        result.current.removeStaleConnections(Date.now() + 999 * MINUTE, 5 * MINUTE)
+      })
+
+      expect(result.current.connections.length).toEqual(1)
+      expect(result.current.connections[0].connected).toBeTruthy()
+    })
+
+    it("drops a stale duplicate of the same device when it reconnects with a new client id", () => {
+      const { result } = renderHook(() => useStandalone())
+
+      const device = { platform: "android" as const, name: "Pixel 7", platformVersion: "34" }
+
+      act(() => {
+        result.current.connectionEstablished({ ...device, clientId: "old", id: 0 })
+      })
+      act(() => {
+        result.current.connectionDisconnected({ ...device, clientId: "old", id: 0 })
+      })
+      act(() => {
+        // Same physical device, fresh session → new clientId.
+        result.current.connectionEstablished({ ...device, clientId: "new", id: 1 })
+      })
+
+      expect(result.current.connections.length).toEqual(1)
+      expect(result.current.connections[0].clientId).toEqual("new")
+      expect(result.current.connections[0].connected).toBeTruthy()
+    })
+
+    it("keeps the selected connection intact when pruning a different stale device", () => {
+      const { result } = renderHook(() => useStandalone())
+
+      act(() => {
+        result.current.connectionEstablished({ clientId: "keep", id: 0, platform: "ios", name: "A" })
+      })
+      act(() => {
+        result.current.connectionEstablished({ clientId: "gone", id: 1, platform: "ios", name: "B" })
+      })
+      act(() => {
+        result.current.connectionDisconnected({ clientId: "gone", id: 1, platform: "ios", name: "B" })
+      })
+
+      expect(result.current.selectedClientId).toEqual("keep")
+
+      act(() => {
+        result.current.removeStaleConnections(Date.now() + 6 * MINUTE, 5 * MINUTE)
+      })
+
+      expect(result.current.connections.length).toEqual(1)
+      expect(result.current.selectedClientId).toEqual("keep")
+    })
+  })
+
   describe("Command Handling", () => {
     it("should store commands without a client id as orphaned commands", () => {
       const { result } = renderHook(() => useStandalone())

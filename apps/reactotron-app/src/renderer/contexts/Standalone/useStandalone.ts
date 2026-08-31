@@ -1,5 +1,11 @@
-import { useCallback, useReducer } from "react"
+import { useCallback, useEffect, useReducer } from "react"
 import { produce } from "immer"
+
+// Disconnected devices linger in the carousel so a reload/reconnect keeps its
+// place and command history. After this long with no reconnect they are dropped.
+export const STALE_CONNECTION_MAX_AGE_MS = 5 * 60 * 1000
+// How often the hook sweeps for stale disconnected connections.
+const STALE_SWEEP_INTERVAL_MS = 60 * 1000
 
 export enum ActionTypes {
   ServerStarted = "SERVER_STARTED",
@@ -11,6 +17,23 @@ export enum ActionTypes {
   ChangeSelectedClientId = "CHANGE_SELECTED_CLIENT_ID",
   AddCommandHandler = "ADD_COMMAND_HANDLER",
   PortUnavailable = "PORT_UNAVAILABLE",
+  RemoveStaleConnections = "REMOVE_STALE_CONNECTIONS",
+}
+
+// A device fingerprint independent of clientId. The excellence app doesn't persist
+// its clientId, so a reconnect arrives with a fresh one — without this the old
+// (now disconnected) entry and the new one would both sit in the carousel as
+// "duplicates" of the same physical device.
+function connectionIdentity(c: {
+  platform?: string
+  name?: string
+  platformVersion?: string
+  osRelease?: string
+  userAgent?: string
+}): string {
+  return [c.platform, c.name, c.platformVersion, c.osRelease, c.userAgent]
+    .map((v) => v ?? "")
+    .join("|")
 }
 
 export type ServerStatus = "stopped" | "portUnavailable" | "started"
@@ -32,6 +55,9 @@ export interface Connection extends ReactotronConnection {
   // Stuff that reactotron adds
   commands: any[]
   connected: boolean
+  // When the connection last dropped. Set on disconnect, cleared on reconnect;
+  // undefined while connected. Drives the 5-minute stale sweep.
+  disconnectedAt?: number
 }
 
 interface State {
@@ -54,6 +80,7 @@ type Action =
   | { type: ActionTypes.ClearConnectionCommands }
   | { type: ActionTypes.AddCommandHandler; payload: (command: any) => void }
   | { type: ActionTypes.PortUnavailable; payload: undefined }
+  | { type: ActionTypes.RemoveStaleConnections; payload: { now: number; maxAgeMs: number } }
 
 export function reducer(state: State, action: Action) {
   switch (action.type) {
@@ -73,6 +100,7 @@ export function reducer(state: State, action: Action) {
 
         if (existingConnection) {
           existingConnection.connected = true
+          existingConnection.disconnectedAt = undefined
         } else {
           existingConnection = {
             ...action.payload,
@@ -82,6 +110,17 @@ export function reducer(state: State, action: Action) {
 
           draftState.connections.push(existingConnection)
         }
+
+        // Drop any leftover disconnected entry for the *same physical device*
+        // that reconnected under a different clientId, so the carousel shows one
+        // item per device instead of a stale duplicate beside the fresh one.
+        const identity = connectionIdentity(action.payload)
+        draftState.connections = draftState.connections.filter(
+          (c) =>
+            c.clientId === action.payload.clientId ||
+            c.connected ||
+            connectionIdentity(c) !== identity
+        )
 
         if (draftState.orphanedCommands.length > 0) {
           // TODO: Make this better... filtering this list twice probably is a terrible idea.
@@ -117,6 +156,7 @@ export function reducer(state: State, action: Action) {
         if (!existingConnection) return
 
         existingConnection.connected = false
+        existingConnection.disconnectedAt = Date.now()
 
         if (draftState.selectedClientId === action.payload.clientId) {
           const filteredConnections = draftState.connections.filter((c) => c.connected)
@@ -169,6 +209,24 @@ export function reducer(state: State, action: Action) {
     case ActionTypes.AddCommandHandler:
       return produce(state, (draftState) => {
         draftState.commandListeners.push(action.payload)
+      })
+    case ActionTypes.RemoveStaleConnections:
+      return produce(state, (draftState) => {
+        const { now, maxAgeMs } = action.payload
+
+        draftState.connections = draftState.connections.filter(
+          (c) => c.connected || c.disconnectedAt == null || now - c.disconnectedAt < maxAgeMs
+        )
+
+        // If the pruned set included the selected connection, fall back to a
+        // connected one (or nothing).
+        const stillPresent = draftState.connections.some(
+          (c) => c.clientId === draftState.selectedClientId
+        )
+        if (!stillPresent) {
+          const firstConnected = draftState.connections.find((c) => c.connected)
+          draftState.selectedClientId = firstConnected ? firstConnected.clientId : null
+        }
       })
     case ActionTypes.PortUnavailable:
       return produce(state, (draftState) => {
@@ -240,6 +298,22 @@ function useStandalone() {
     dispatch({ type: ActionTypes.PortUnavailable, payload: undefined })
   }, [])
 
+  // Prune disconnected connections inactive past maxAgeMs. Params are injectable
+  // so the reducer stays a pure, deterministically-testable function.
+  const removeStaleConnections = useCallback(
+    (now: number = Date.now(), maxAgeMs: number = STALE_CONNECTION_MAX_AGE_MS) => {
+      dispatch({ type: ActionTypes.RemoveStaleConnections, payload: { now, maxAgeMs } })
+    },
+    []
+  )
+
+  // Sweep on an interval so a device that disconnected and never came back
+  // eventually leaves the carousel on its own.
+  useEffect(() => {
+    const handle = setInterval(() => removeStaleConnections(), STALE_SWEEP_INTERVAL_MS)
+    return () => clearInterval(handle)
+  }, [removeStaleConnections])
+
   return {
     ...state,
     selectedConnection: state.connections.find((c) => c.clientId === state.selectedClientId),
@@ -252,6 +326,7 @@ function useStandalone() {
     clearSelectedConnectionCommands,
     addCommandListener,
     portUnavailable,
+    removeStaleConnections,
   }
 }
 

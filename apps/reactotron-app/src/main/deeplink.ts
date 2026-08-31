@@ -3,6 +3,13 @@ import fs from "fs"
 import os from "os"
 import path from "path"
 import { ipcMain } from "electron"
+import { spawnAdb } from "./utils"
+import {
+  parseAdbDevices,
+  selectAndroidTarget,
+  buildAmStartArgs,
+  interpretAmStartOutput,
+} from "./androidDeeplink"
 
 // A GUI-launched macOS app inherits only /usr/bin:/bin:/usr/sbin:/sbin on PATH,
 // so a bare execFile("npx") fails with ENOENT even when Node is installed. Search
@@ -49,6 +56,68 @@ export interface DeepLinkOpenResult {
   output: string
 }
 
+// Run an adb command through the resolved binary and collect its combined
+// output. adb exits 0 even for in-band failures (e.g. `am start` "Error:"), so
+// callers interpret `output`; `spawnError` is set only when adb itself can't be
+// launched (ENOENT — SDK not found).
+const runAdb = (args: string[]): Promise<{ output: string; spawnError?: string }> =>
+  new Promise((resolve) => {
+    let output = ""
+    let settled = false
+    const done = (spawnError?: string) => {
+      if (settled) return
+      settled = true
+      resolve({ output: output.trim(), spawnError })
+    }
+    const proc = spawnAdb(args)
+    proc.on("error", (err) => done(err.message))
+    proc.stdout.setEncoding("utf8")
+    proc.stdout.on("data", (d) => {
+      output += d.toString()
+    })
+    proc.stderr.setEncoding("utf8")
+    proc.stderr.on("data", (d) => {
+      output += d.toString()
+    })
+    proc.on("close", () => done())
+  })
+
+// Opens an Android deep link over adb directly rather than via uri-scheme. This
+// reuses the same adb resolver as the device buttons (uri-scheme only finds a
+// bare `adb` on the GUI's minimal PATH, which usually misses the Android SDK) and
+// targets a specific serial with `-s` (uri-scheme passes none, so a connected
+// phone alongside an emulator is ambiguous).
+const openAndroidDeepLink = async (url: string): Promise<DeepLinkOpenResult> => {
+  const list = await runAdb(["devices"])
+  if (list.spawnError) {
+    return {
+      ok: false,
+      output: `adb could not be launched (${list.spawnError}). Install the Android SDK platform-tools or add adb to PATH.`,
+    }
+  }
+
+  const target = selectAndroidTarget(parseAdbDevices(list.output))
+  if (!target.serial) {
+    return { ok: false, output: target.error || "No Android target available." }
+  }
+
+  const start = await runAdb(buildAmStartArgs(target.serial, url))
+  if (start.spawnError) {
+    return {
+      ok: false,
+      output: `adb could not be launched (${start.spawnError}).`,
+    }
+  }
+
+  const result = interpretAmStartOutput(start.output)
+  return {
+    ok: result.ok,
+    output: result.ok
+      ? `Opened on ${target.serial}.\n${result.message}`
+      : `Could not open on ${target.serial}. Is the app installed and the scheme registered?\n${result.message}`,
+  }
+}
+
 // Registers the "deeplink-open" IPC handler powering the Deep Link tab. Runs
 // `npx uri-scheme open <url> --android|--ios`. The url is passed as a discrete
 // argv element (never interpolated into a shell string), so there is no shell
@@ -70,12 +139,20 @@ export const setupDeepLinkIPCCommands = () => {
         return { ok: false, output: "Screen name is empty — fill it in before sending." }
       }
 
+      // Android goes straight through adb (see openAndroidDeepLink) so it works on
+      // a connected device, not just wherever uri-scheme's bare `adb` resolves.
+      if (platform === "android") {
+        return openAndroidDeepLink(url)
+      }
+
       const bin = resolveNpx()
       if (!bin) {
         return { ok: false, output: "npx not found (Node.js is required on PATH)." }
       }
 
-      const flag = platform === "android" ? "--android" : "--ios"
+      // Only iOS reaches here (Android returned above). uri-scheme's --ios path
+      // drives simctl against the booted simulator.
+      const flag = "--ios"
 
       // npx's shebang is `#!/usr/bin/env node`, which resolves `node` off PATH.
       // A GUI-launched app has a minimal PATH (/usr/bin:/bin:…) without Node's

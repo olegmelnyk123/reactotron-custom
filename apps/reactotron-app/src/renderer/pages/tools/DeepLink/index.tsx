@@ -336,8 +336,8 @@ function DeepLink() {
       <Header title="Deep Link" isDraggable />
       <Container>
         <Sub>
-          Opens a deep link on a booted iOS simulator (simctl) or a connected Android
-          emulator/device (adb) via <code>npx uri-scheme</code>.
+          Opens a deep link on a connected Android emulator/device (via <code>adb</code>) or a
+          booted iOS simulator (via <code>npx uri-scheme</code> / simctl).
         </Sub>
 
         <Card>
