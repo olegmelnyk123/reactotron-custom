@@ -81,6 +81,43 @@ const BundleIdInput = styled.input`
   color: ${(props) => props.theme.foreground};
   font: inherit;
 `
+const BundleIdRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+
+  & > input {
+    flex: 1;
+    min-width: 220px;
+    max-width: 340px;
+  }
+`
+const SmallButton = styled.button`
+  padding: 7px 12px;
+  border-radius: 4px;
+  border: 1px solid ${(props) => props.theme.chromeLine};
+  background-color: ${(props) => props.theme.backgroundHighlight};
+  color: ${(props) => props.theme.foreground};
+  font-size: 13px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+`
+const Note = styled.div`
+  margin-top: 6px;
+  font-size: 11px;
+  color: ${(props) => props.theme.foregroundDark};
+`
+const Choices = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 8px;
+`
 const Result = styled.div<{ $ok: boolean }>`
   margin-top: 8px;
   font-size: 12px;
@@ -120,6 +157,33 @@ function IosDeviceHelp() {
     window.localStorage?.setItem(BUNDLE_ID_KEY, value)
   }
 
+  const [readingFrom, setReadingFrom] = React.useState<string | null>(null)
+  const [choices, setChoices] = React.useState<string[]>([])
+
+  const grabRunningApp = async (udid: string) => {
+    setReadingFrom(udid)
+    setChoices([])
+    try {
+      const res: { ok: boolean; apps: string[]; output: string } = await ipcRenderer.invoke(
+        "ios-get-running-apps",
+        udid
+      )
+      if (res.ok && res.apps.length === 1) onBundleId(res.apps[0])
+      if (res.ok && res.apps.length > 1) setChoices(res.apps)
+      setResult({ ok: res.ok, output: res.output })
+    } catch (error) {
+      setResult({ ok: false, output: `Could not list running apps: ${error}` })
+    } finally {
+      setReadingFrom(null)
+    }
+  }
+
+  const pickChoice = (app: string) => {
+    onBundleId(app)
+    setChoices([])
+    setResult({ ok: true, output: `Running app: ${app}` })
+  }
+
   const canAct = bundleId.trim() !== ""
 
   return (
@@ -141,11 +205,41 @@ function IosDeviceHelp() {
           <>
             <BundleIdContainer>
               <FieldLabel>App bundle ID (required for the actions below)</FieldLabel>
-              <BundleIdInput
-                placeholder="com.your.app"
-                value={bundleId}
-                onChange={(e) => onBundleId(e.target.value)}
-              />
+              <BundleIdRow>
+                <BundleIdInput
+                  placeholder="com.your.app"
+                  value={bundleId}
+                  onChange={(e) => onBundleId(e.target.value)}
+                />
+                {devices.map((device) => (
+                  <SmallButton
+                    key={device.udid}
+                    disabled={readingFrom !== null}
+                    title="Fill in the bundle ID of a running app on this simulator"
+                    onClick={() => grabRunningApp(device.udid)}
+                  >
+                    {readingFrom === device.udid
+                      ? "Reading…"
+                      : devices.length > 1
+                        ? `Use running app (${device.name})`
+                        : "Use running app"}
+                  </SmallButton>
+                ))}
+              </BundleIdRow>
+              <Note>
+                Simulator only. iOS doesn&apos;t report which app is on screen, so this picks a running
+                non-Apple app. If more than one is running, you choose. Physical iPhones aren&apos;t
+                supported.
+              </Note>
+              {choices.length > 0 && (
+                <Choices>
+                  {choices.map((app) => (
+                    <SmallButton key={app} onClick={() => pickChoice(app)}>
+                      {app}
+                    </SmallButton>
+                  ))}
+                </Choices>
+              )}
               {result && <Result $ok={result.ok}>{result.output}</Result>}
             </BundleIdContainer>
 

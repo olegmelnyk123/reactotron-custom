@@ -4,7 +4,7 @@
 // `artifactName` in apps/reactotron-app/package.json on every release:
 //   1. the storage-version stamp (a bump wipes persisted renderer state), and
 //   2. the Home tab's update check (compared against the latest GitHub release).
-export const APP_VERSION = "1.9"
+export const APP_VERSION = "1.10"
 
 // Where releases live. The update check reads the latest tag from the API; the
 // banner links a human to the releases page.

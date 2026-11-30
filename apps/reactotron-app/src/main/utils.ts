@@ -3,6 +3,7 @@ import fs from "fs"
 import os from "os"
 import path from "path"
 import { type BrowserWindow, dialog, ipcMain } from "electron"
+import { parseForegroundPackage } from "./androidForeground"
 
 // A GUI-launched macOS app inherits only /usr/bin:/bin:/usr/sbin:/sbin, which
 // never contains the Android SDK. A bare spawn("adb") therefore fails with
@@ -56,6 +57,24 @@ export function resolveAdb(): string {
 // mangling arguments such as the quoted "RR" reload keystrokes.
 export function spawnAdb(args: string[]) {
   return childProcess.spawn(resolveAdb(), args)
+}
+
+// Runs adb to completion and resolves with stdout+stderr; never rejects.
+function runAdbCapture(args: string[]): Promise<string> {
+  return new Promise((resolve) => {
+    let output = ""
+    const proc = spawnAdb(args)
+    proc.stdout.setEncoding("utf8")
+    proc.stdout.on("data", (data) => {
+      output += data.toString()
+    })
+    proc.stderr.setEncoding("utf8")
+    proc.stderr.on("data", (data) => {
+      output += data.toString()
+    })
+    proc.on("error", (error) => resolve(`${output}${error}`))
+    proc.on("close", () => resolve(output))
+  })
 }
 
 // This function sets up numerous IPC commands for communicating with android devices.
@@ -156,6 +175,23 @@ export const setupAndroidDeviceIPCCommands = (mainWindow: BrowserWindow) => {
       })
     })
   })
+
+  // Reads the foreground app's package so the renderer can fill the package field.
+  ipcMain.handle(
+    "get-foreground-package-android",
+    async (_event, deviceId: string): Promise<{ ok: boolean; pkg?: string; output: string }> => {
+      if (!deviceId) return { ok: false, output: "No device selected." }
+      const activities = await runAdbCapture(["-s", deviceId, "shell", "dumpsys", "activity", "activities"])
+      let pkg = parseForegroundPackage(activities)
+      if (!pkg) {
+        const windows = await runAdbCapture(["-s", deviceId, "shell", "dumpsys", "window"])
+        pkg = parseForegroundPackage(windows)
+      }
+      return pkg
+        ? { ok: true, pkg, output: `Foreground app on ${deviceId}: ${pkg}` }
+        : { ok: false, output: `No foreground app found on ${deviceId}. Is the device unlocked with an app open?` }
+    }
+  )
 
   // Now we need to start watching for android devices being plugged and unplugged
   const trackDevicesProcess = spawnAdb(["track-devices"])

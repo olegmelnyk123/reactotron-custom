@@ -106,6 +106,26 @@ const PackageInput = styled(ArgInput)`
   width: 100%;
   max-width: 340px;
 `
+const PackageRow = styled.div`
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+`
+const GrabButton = styled.button`
+  padding: 9px 12px;
+  border-radius: 4px;
+  border: 1px solid ${(props) => props.theme.chromeLine};
+  background-color: ${(props) => props.theme.backgroundHighlight};
+  color: ${(props) => props.theme.foreground};
+  font-size: 13px;
+  cursor: pointer;
+
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+`
 const PortSettingsIconContainer = styled.div`
   color: ${(props) => props.theme.foregroundLight};
 `
@@ -124,10 +144,30 @@ function AndroidDeviceHelp() {
     null
   )
 
+  const [grabbingFrom, setGrabbingFrom] = React.useState<string | null>(null)
+
   const onPackageName = (value: string) => {
     setPackageName(value)
     window.localStorage?.setItem("android.packageName", value)
   }
+
+  const grabForegroundPackage = async (deviceId: string) => {
+    setGrabbingFrom(deviceId)
+    try {
+      const result: { ok: boolean; pkg?: string; output: string } = await ipcRenderer.invoke(
+        "get-foreground-package-android",
+        deviceId
+      )
+      if (result.ok && result.pkg) onPackageName(result.pkg)
+      setActionResult({ ok: result.ok, output: result.output })
+    } catch (error) {
+      setActionResult({ ok: false, output: `Could not read the foreground app: ${error}` })
+    } finally {
+      setGrabbingFrom(null)
+    }
+  }
+
+  const onlineDevices = androidDevices.filter((device) => device.state === "device")
 
   React.useEffect(() => {
     const onResult = (_event: any, payload: { ok: boolean; output: string }) =>
@@ -225,12 +265,28 @@ function AndroidDeviceHelp() {
           <>
             <PortSettingsContainer>
               <ArgName>App package name (required for Clear App Storage):</ArgName>
-              <PackageInput
-                type="text"
-                placeholder="com.your.app"
-                value={packageName}
-                onChange={(e) => onPackageName(e.target.value)}
-              />
+              <PackageRow>
+                <PackageInput
+                  type="text"
+                  placeholder="com.your.app"
+                  value={packageName}
+                  onChange={(e) => onPackageName(e.target.value)}
+                />
+                {onlineDevices.map((device) => (
+                  <GrabButton
+                    key={device.id}
+                    disabled={grabbingFrom !== null}
+                    title="Fill in the package of the app currently open on this device"
+                    onClick={() => grabForegroundPackage(device.id)}
+                  >
+                    {grabbingFrom === device.id
+                      ? "Reading…"
+                      : onlineDevices.length > 1
+                        ? `Use open app (${device.id})`
+                        : "Use open app"}
+                  </GrabButton>
+                ))}
+              </PackageRow>
               {actionResult && (
                 <ActionResult $ok={actionResult.ok}>{actionResult.output}</ActionResult>
               )}
